@@ -1,0 +1,75 @@
+# PROJECT_ARCHITECTURE — Rich Style
+
+Status: stack approved; Phase One (foundation) implemented. Sections 3–9 beyond users/sessions/audit are still plans.
+
+## 1. Stack and why
+Recommended **Option A**: Next.js 16 (App Router, server components + server actions, TypeScript),
+Prisma 7 + MariaDB, Tailwind 4, Better Auth/Auth.js sessions with role checks in a server-side
+`authorize()` layer, Zod, sharp for images, Vitest + Playwright. Admin panel built in-app
+(shared table/form components). Reason: matches the owner's existing toolchain and hosting packaging.
+Option B (alternative) is below; the data model, state machine, ledger and authorization model
+in sections 2–9 apply to both.
+
+### Implemented in Phase One
+- Auth: own session layer (no auth framework). Token = 32 random bytes (base64url) in cookie `rs_session`;
+  DB stores SHA-256(token). Sliding 30-day expiry. Inactive/soft-deleted users lose sessions.
+  Passwords: argon2id via `@node-rs/argon2`. Login/register are server actions (Next checks Origin → CSRF protection).
+- Guards: `requireUser`, `requireRolePage` (pages), `assertRole` (actions/route handlers). Every page checks on the server.
+- Rate limits: `RateLimit` table, atomic `INSERT … ON DUPLICATE KEY UPDATE` fixed window.
+- Logging: JSON lines to stdout/stderr, keys like password/token/secret redacted; `onRequestError` hook.
+- Theme: inline head script sets `data-theme` before paint; Tailwind `dark:` variant bound to `[data-theme=dark]`.
+
+## 2. Modules
+Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
+Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,
+breaks, time-off, slots) · Orders (bookings + shop orders, state machine, history, photos) ·
+Finance (payments, wallets, ledger, settlements, refunds) · Support (tickets, messages, notifications) ·
+Portfolio (consents, entries, auto-generation) · Blog · Reports.
+
+## 3. Key data model (main tables)
+- users (soft delete), roles/permissions, stylist_profiles, audit_logs
+- service_categories, services, packages, package_service, products, product_categories
+- stylist_working_hours, stylist_time_off
+- bookings: customer_id, stylist_id, service_id|package_id, starts_at, ends_at, status, price_rials
+  · **no-overlap**: insert inside a transaction with `SELECT … FOR UPDATE` on the stylist's rows for that day
+  (MySQL); on PostgreSQL an exclusion constraint on (stylist_id, tstzrange).
+- booking_status_history (from, to, actor_id, reason, at)
+- order_photos (booking_id, kind: before|after, disk: private, path, uploaded_by)
+- shop_orders, shop_order_items
+- payments (provider, authority/ref, amount, status, verified_at, raw callback hash)
+- wallets (owner_id, type, cached_balance) · ledger_entries (append-only, wallet_id, amount ±,
+  type, reference, idempotency_key UNIQUE, related order) · settlements · refunds
+- tickets, ticket_messages, ticket_attachments, notifications
+- portfolio_consents (customer_id, booking_id, scope, granted_at, withdrawn_at)
+- portfolio_entries (before/after public copies, category, service, stylist, published, order)
+- blog_posts, blog_categories, tags, pages, settings, menu_items, footer_badges
+
+## 4. Authorization model
+Roles: super_admin, stylist, customer (extra staff roles only if explicitly defined).
+Policies per model: customers see only their own rows; stylists see only bookings/tickets/photos
+assigned to them; super_admin sees all, with audit logging on sensitive actions. All checks server-side.
+
+## 5. Booking state machine
+pending_stylist_review → awaiting_appointment (stylist accept) | rejected (stylist)
+awaiting_appointment → in_progress (stylist marks arrived) | cancelled (customer per policy / admin)
+  | reschedule_requested | no_show (stylist/admin)
+in_progress → awaiting_final_confirmation (stylist uploads after-photo)
+awaiting_final_confirmation → completed (customer confirm, or rule-based auto/admin)
+Payment side states: payment_pending, refund_pending, refunded. Every transition records actor + timestamp.
+On `completed`: settlement job with idempotency key `booking:{id}:settle` (credit happens once).
+
+## 6. Money flow
+Gateway callback → server-side verify with provider → payment row verified → ledger entries in one
+DB transaction. Balances = sum(ledger); `cached_balance` updated in the same transaction and checked
+by a reconciliation command. No negative balances unless a documented rule allows it.
+
+## 7. Files
+`public` disk: portfolio/blog/site images (WebP variants). `private` disk: order photos, ticket
+attachments — served only via controller with policy check or temporary signed URL.
+
+## 8. Theme
+CSS variables (tokens) for both themes on `:root` / `[data-theme=dark]`; inline head script sets the
+theme before paint (localStorage choice, else `prefers-color-scheme`). Black/neutral base, yellow accent.
+
+## 9. Future integrations
+Interfaces `PaymentGateway`, `SmsSender`, `AiAssistant` with provider adapters; disabled by default.

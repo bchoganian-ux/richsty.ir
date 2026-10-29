@@ -1,0 +1,86 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  STYLIST
+  CUSTOMER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String     @db.VarChar(100)
+  phone        String     @unique @db.VarChar(11) // normalized 09xxxxxxxxx
+  email        String?    @unique @db.VarChar(191)
+  passwordHash String     @db.VarChar(255)
+  role         Role       @default(CUSTOMER)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime? // soft delete; financial/audit rows keep referencing the user
+
+  sessions       Session[]
+  resetTokens    PasswordResetToken[]
+  auditLogsActed AuditLog[]           @relation("AuditActor")
+
+  @@index([role, status])
+}
+
+// Session id = SHA-256 of the random cookie token, so a DB leak does not leak live tokens.
+model Session {
+  id        String   @id @db.VarChar(64)
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  ip        String?  @db.VarChar(45)
+  userAgent String?  @db.VarChar(255)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @db.VarChar(64) // SHA-256 of the token
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String   @db.VarChar(64)
+  targetType String?  @db.VarChar(64)
+  targetId   String?  @db.VarChar(64)
+  meta       Json?
+  ip         String?  @db.VarChar(45)
+  createdAt  DateTime @default(now())
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+}
+
+// Fixed-window counter in the DB, so limits hold across processes on shared hosting.
+model RateLimit {
+  key     String   @id @db.VarChar(191)
+  count   Int
+  resetAt DateTime
+}
