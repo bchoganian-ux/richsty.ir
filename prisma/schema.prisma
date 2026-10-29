@@ -34,6 +34,7 @@ model User {
   sessions       Session[]
   resetTokens    PasswordResetToken[]
   auditLogsActed AuditLog[]           @relation("AuditActor")
+  settingsEdited SiteSetting[]        @relation("SettingsEditor")
 
   @@index([role, status])
 }
@@ -83,4 +84,43 @@ model RateLimit {
   key     String   @id @db.VarChar(191)
   count   Int
   resetAt DateTime
+}
+
+// ---------- CMS (Phase 2A) ----------
+
+enum MenuLocation {
+  HEADER
+  FOOTER
+}
+
+// Singleton row (id = "site") with admin-editable business info and SEO defaults.
+model SiteSetting {
+  id             String   @id @default("site") @db.VarChar(16)
+  businessName   String   @db.VarChar(100)
+  tagline        String   @db.VarChar(200)
+  phone          String?  @db.VarChar(11) // normalized 0xxxxxxxxxx (mobile or landline)
+  email          String?  @db.VarChar(191)
+  address        String?  @db.VarChar(300)
+  workingHours   Json // [] or 7 x { day: 0..6 (Saturday first), closed, open "HH:MM", close "HH:MM" }
+  socialLinks    Json // [{ label, url (https only) }]
+  footerText     String?  @db.VarChar(1000)
+  seoTitle       String?  @db.VarChar(70)
+  seoDescription String?  @db.VarChar(170)
+  updatedAt      DateTime @updatedAt
+  updatedById    String?
+  updatedBy      User?    @relation("SettingsEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+model MenuItem {
+  id           String       @id @default(cuid())
+  location     MenuLocation
+  label        String       @db.VarChar(60)
+  href         String       @db.VarChar(500)
+  sortOrder    Int          @default(0)
+  isActive     Boolean      @default(true)
+  openInNewTab Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([location, isActive, sortOrder])
 }

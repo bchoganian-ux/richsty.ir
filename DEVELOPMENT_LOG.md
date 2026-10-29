@@ -15,3 +15,11 @@
   header/footer, design tokens, light/dark theme without flash, error pages, logger, security headers, DB rate limits, audit log, admin seed.
 - Tests (cloud): Vitest 31/31, Playwright 21/21, tsc clean, npm audit 0. Not yet run on the owner's PC.
 - Password reset blocked on SMS provider; admin 2FA moved to Phase Three.
+
+## 2026-10-28 — Phase One on the owner's PC
+- Installed MariaDB 11.4.13 (owner ran choco), created DBs/user, .env, seeded admin. Unit 31/31, build OK, E2E 21/21. Local git, commit `fe207c1`.
+- README: added GRANT for Prisma shadow DBs; owner ran it; `migrate dev` verified.
+
+## 2026-10-29 — Phase 2A (CMS settings + menus) — paused
+- Migration `cms_settings_menus` applied (dev + test DB). CMS schema/queries/service/actions, admin layout + /admin/settings + /admin/menus, DB-driven header/footer/metadata, seed defaults (not yet run on dev DB).
+- Unit tests 70/70, tsc clean. E2E specs, build and e2e run still to do. Paused at owner request; see PROJECT_STATUS.md.

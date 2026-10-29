@@ -1,7 +1,5 @@
-// Temporary static config. Phase Two moves these into admin-editable settings.
+// Fixed brand identity (logo). Business info, menus and SEO are admin-editable (src/lib/cms).
 export const site = {
   name: "Rich Style",
   nameFa: "ریچ استایل",
-  tagline: "سالن تخصصی آرایش و پیرایش",
-  nav: [{ href: "/", label: "خانه" }] as { href: string; label: string }[],
 };

@@ -4,16 +4,19 @@ import "@fontsource/vazirmatn/500.css";
 import "@fontsource/vazirmatn/700.css";
 import "@fontsource/vazirmatn/900.css";
 import "./globals.css";
-import { site } from "@/config/site";
+import { getSiteSettings } from "@/lib/cms/queries";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { ThemeScript } from "@/components/layout/theme-script";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-  title: { default: `${site.nameFa} | ${site.name}`, template: `%s | ${site.nameFa}` },
-  description: site.tagline,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await getSiteSettings();
+  return {
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+    title: { default: s.seoTitle || `${s.businessName} | Rich Style`, template: `%s | ${s.businessName}` },
+    description: s.seoDescription || s.tagline,
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [

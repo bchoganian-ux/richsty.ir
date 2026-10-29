@@ -6,25 +6,17 @@ import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { audit } from "@/lib/audit";
 import { rateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { fieldErrors, type FormState } from "@/lib/form";
 import { loginSchema, registerSchema, safeRedirectPath } from "@/lib/validation";
 import { fakeVerify, hashPassword, verifyPassword } from "./password";
 import { SESSION_COOKIE, createSession, invalidateSession } from "./session";
 import { getRequestMeta, sessionCookieOptions } from "./current-user";
 import { dashboardPathFor } from "./roles";
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | undefined;
+export type { FormState } from "@/lib/form";
 
 const MIN = 60 * 1000;
 const TOO_MANY = "تعداد تلاش‌ها زیاد است. چند دقیقه دیگر دوباره امتحان کنید.";
-
-function fieldErrors(issues: { path: PropertyKey[]; message: string }[]) {
-  const out: Record<string, string> = {};
-  for (const i of issues) {
-    const k = String(i.path[0] ?? "form");
-    out[k] ??= i.message;
-  }
-  return out;
-}
 
 async function startSession(userId: string) {
   const meta = await getRequestMeta();

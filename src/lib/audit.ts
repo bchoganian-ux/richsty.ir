@@ -8,7 +8,12 @@ export type AuditAction =
   | "auth.login_failed"
   | "auth.logout"
   | "user.role_changed"
-  | "user.status_changed";
+  | "user.status_changed"
+  | "cms.settings_updated"
+  | "cms.menu_created"
+  | "cms.menu_updated"
+  | "cms.menu_deleted"
+  | "cms.menu_reordered";
 
 export async function audit(entry: {
   action: AuditAction;

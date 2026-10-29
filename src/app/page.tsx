@@ -1,14 +1,15 @@
 import { CalendarCheck, Scissors, Sparkles } from "lucide-react";
-import { site } from "@/config/site";
+import { getSiteSettings } from "@/lib/cms/queries";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const s = await getSiteSettings();
   return (
     <div className="mx-auto max-w-6xl px-4">
       <section className="py-16 md:py-24">
-        <p className="text-sm font-medium text-accent-text">{site.name}</p>
-        <h1 className="mt-3 max-w-2xl text-3xl font-black leading-tight md:text-5xl">{site.tagline}</h1>
+        <p className="text-sm font-medium text-accent-text">{s.businessName}</p>
+        <h1 className="mt-3 max-w-2xl text-3xl font-black leading-tight md:text-5xl">{s.tagline}</h1>
         <p className="mt-4 max-w-xl text-muted">
           نسخه اولیه سایت. صفحه‌های خدمات، نمونه‌کار و رزرو نوبت در فازهای بعدی اضافه می‌شوند.
         </p>
