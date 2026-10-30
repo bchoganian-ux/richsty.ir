@@ -39,6 +39,8 @@ async function seedCms() {
       location: "HEADER" as const,
       items: [
         { label: "خانه", href: "/" },
+        { label: "خدمات", href: "/services" },
+        { label: "فروشگاه", href: "/shop" },
         { label: "تیم ما", href: "/team" },
         { label: "درباره ما", href: "/about" },
         { label: "تماس با ما", href: "/contact" },
@@ -54,9 +56,21 @@ async function seedCms() {
   // Upgrade an untouched Phase 2A header (only "خانه") with the Phase 2B pages.
   const header = await db.menuItem.findMany({ where: { location: "HEADER" } });
   if (header.length === 1 && header[0].href === "/") {
-    const extra = menus[0].items.slice(1);
+    const extra = menus[0].items.slice(1).filter((i) => i.href !== "/services" && i.href !== "/shop");
     await db.menuItem.createMany({ data: extra.map((i, k) => ({ ...i, location: "HEADER" as const, sortOrder: header[0].sortOrder + 1 + k })) });
     console.log("Header menu: added team/about/contact links.");
+  }
+  // Upgrade an untouched Phase 2B header (home, team, about, contact) with services + shop.
+  const h2 = await db.menuItem.findMany({ where: { location: "HEADER" }, orderBy: { sortOrder: "asc" } });
+  if (h2.map((i) => i.href).join(" ") === "/ /team /about /contact") {
+    await db.menuItem.updateMany({ where: { location: "HEADER", href: { not: "/" } }, data: { sortOrder: { increment: 2 } } });
+    await db.menuItem.createMany({
+      data: [
+        { location: "HEADER", label: "خدمات", href: "/services", sortOrder: h2[0].sortOrder + 1 },
+        { location: "HEADER", label: "فروشگاه", href: "/shop", sortOrder: h2[0].sortOrder + 2 },
+      ],
+    });
+    console.log("Header menu: added services/shop links.");
   }
 }
 
@@ -127,6 +141,9 @@ async function seedContent() {
     console.log("Default home sections created.");
   }
   // No team members, trust badges or testimonials are seeded: only real data, added by the admin.
+  // Booking rules with the documented defaults (owner confirms later in /admin/booking-settings).
+  // The catalog (services, prices, products) is intentionally left empty: the owner enters real data.
+  await db.bookingSetting.upsert({ where: { id: "booking" }, update: {}, create: { id: "booking" } });
 }
 
 async function main() {
