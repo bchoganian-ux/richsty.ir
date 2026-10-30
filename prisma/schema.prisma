@@ -30,6 +30,11 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   deletedAt    DateTime? // soft delete; financial/audit rows keep referencing the user
+  lastLoginAt        DateTime?
+  mustChangePassword Boolean   @default(false) // set by admin password reset / admin-created accounts
+  totpSecretEnc      String?   @db.VarChar(255) // AES-256-GCM encrypted TOTP secret (pending until totpEnabledAt is set)
+  totpEnabledAt      DateTime?
+  totpLastStep       Int? // last accepted TOTP time step (replay protection)
 
   sessions       Session[]
   resetTokens    PasswordResetToken[]
@@ -39,8 +44,12 @@ model User {
   uploads        Upload[]             @relation("Uploader")
   teamMember     TeamMember?          @relation("TeamMemberUser")
   messagesDone   ContactMessage[]     @relation("MessageHandler")
+  recoveryCodes  RecoveryCode[]
+  loginChallenges LoginChallenge[]
 
   @@index([role, status])
+  @@index([lastLoginAt])
+  @@index([createdAt])
 }
 
 // Session id = SHA-256 of the random cookie token, so a DB leak does not leak live tokens.
@@ -249,4 +258,31 @@ model ContactMessage {
   createdAt   DateTime  @default(now())
 
   @@index([handled, createdAt])
+}
+
+// ---- Phase Three: users, 2FA ----
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @db.VarChar(64) // SHA-256 of a high-entropy one-time code
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
+
+/** Pending second login step after a correct password (2FA). */
+model LoginChallenge {
+  id        String   @id @db.VarChar(64) // SHA-256 of the cookie token
+  userId    String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  nextPath  String?  @db.VarChar(200)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
