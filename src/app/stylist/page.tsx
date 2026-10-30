@@ -1,12 +1,59 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { CalendarClock, CalendarCheck, Wallet } from "lucide-react";
 import { requireRolePage } from "@/lib/auth/guard";
+import { db } from "@/lib/db";
 import { Forbidden } from "@/components/forbidden";
-import { DashboardShell } from "@/components/dashboard-shell";
+import { AdminPageHeader } from "@/components/admin/page-header";
+import { EmptyState } from "@/components/dashboard/empty-state";
+import { StatusPill } from "@/components/admin/row-actions";
+import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "داشبورد آرایشگر", robots: { index: false } };
 
 export default async function StylistPage() {
   const { user, forbidden } = await requireRolePage(["STYLIST"], "/stylist");
   if (forbidden) return <Forbidden />;
-  return <DashboardShell title="داشبورد آرایشگر" subtitle={`خوش آمدید، ${user.name}`} />;
+  // Only the member linked to this stylist's own account (read-only here; the admin edits it).
+  const member = await db.teamMember.findUnique({
+    where: { userId: user.id },
+    select: { displayName: true, title: true, bio: true, specialties: true, isPublished: true },
+  });
+  const specialties = Array.isArray(member?.specialties) ? member.specialties.filter((s): s is string => typeof s === "string") : [];
+  return (
+    <>
+      <AdminPageHeader title="داشبورد آرایشگر" description={`خوش آمدید، ${user.name}`} />
+      <div className="space-y-6">
+        <Card className="space-y-3" data-testid="team-profile">
+          <h2 className="font-bold">پروفایل شما در صفحه تیم</h2>
+          {member ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{member.displayName}</span>
+                {member.title && <span className="text-sm text-accent-text">{member.title}</span>}
+                <StatusPill on={member.isPublished} onLabel="نمایش در سایت" offLabel="نمایش داده نمی‌شود" />
+              </div>
+              {member.bio && <p className="whitespace-pre-line text-sm text-muted">{member.bio}</p>}
+              {specialties.length > 0 && <p className="text-sm text-muted">تخصص‌ها: {specialties.join("، ")}</p>}
+              <p className="text-xs text-muted">
+                این بخش را مدیر ویرایش می‌کند.{" "}
+                {member.isPublished && (
+                  <Link href="/team" className="text-accent-text underline underline-offset-4">
+                    مشاهده صفحه تیم
+                  </Link>
+                )}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">هنوز پروفایلی در صفحه تیم به حساب شما وصل نشده است. در صورت نیاز از مدیر بخواهید.</p>
+          )}
+        </Card>
+        <div className="grid gap-4 md:grid-cols-2">
+          <EmptyState icon={CalendarCheck} title="نوبت‌های امروز و آینده" text="نوبت‌های رزروشده برای شما اینجا نمایش داده می‌شود." phase="فاز چهار (رزرو نوبت)" />
+          <EmptyState icon={CalendarClock} title="برنامه کاری" text="ساعات کاری، استراحت و مرخصی شما اینجا تنظیم می‌شود." phase="فاز چهار (رزرو نوبت)" />
+          <EmptyState icon={Wallet} title="کیف پول و تسویه" text="درآمد، کمیسیون و تسویه‌ها اینجا نمایش داده می‌شود." phase="فازهای بعدی (کیف پول و تسویه)" />
+        </div>
+      </div>
+    </>
+  );
 }

@@ -1,0 +1,73 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  BadgeCheck,
+  FileText,
+  House,
+  Inbox,
+  LayoutDashboard,
+  ListTree,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "@/lib/cn";
+
+type Item = { href: string; label: string; icon: LucideIcon };
+
+// Icons are components, so the lists live here (client side) and pages pick one by name.
+const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
+  admin: [
+    { href: "/admin", label: "داشبورد", icon: LayoutDashboard },
+    { href: "/admin/users", label: "کاربران", icon: Users },
+    { href: "/admin/audit", label: "گزارش رویدادها", icon: ScrollText },
+    { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings },
+    { href: "/admin/menus", label: "منوها", icon: ListTree },
+    { href: "/admin/home", label: "صفحه اصلی", icon: House },
+    { href: "/admin/pages", label: "صفحه‌ها", icon: FileText },
+    { href: "/admin/team", label: "تیم", icon: Users },
+    { href: "/admin/badges", label: "نمادهای اعتماد", icon: BadgeCheck },
+    { href: "/admin/messages", label: "پیام‌های تماس", icon: Inbox },
+    { href: "/admin/profile", label: "پروفایل من", icon: UserRound },
+    { href: "/admin/security", label: "امنیت", icon: ShieldCheck },
+  ],
+  customer: [
+    { href: "/account", label: "نمای کلی", icon: LayoutDashboard },
+    { href: "/account/profile", label: "پروفایل", icon: UserRound },
+    { href: "/account/security", label: "امنیت", icon: ShieldCheck },
+  ],
+  stylist: [
+    { href: "/stylist", label: "نمای کلی", icon: LayoutDashboard },
+    { href: "/stylist/profile", label: "پروفایل", icon: UserRound },
+    { href: "/stylist/security", label: "امنیت", icon: ShieldCheck },
+  ],
+};
+
+export function SideNav({ variant, label }: { variant: keyof typeof NAVS; label: string }) {
+  const path = usePathname();
+  const items = NAVS[variant];
+  const root = items[0].href;
+  return (
+    <nav aria-label={label} className="flex flex-wrap gap-1 md:flex-col" data-testid={variant === "admin" ? "admin-nav" : "dashboard-nav"}>
+      {items.map(({ href, label: text, icon: Icon }) => {
+        const active = href === root ? path === href : path === href || path.startsWith(`${href}/`);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn("flex items-center gap-2 rounded-xl px-3 py-2 text-sm", active ? "bg-accent text-accent-fg font-medium" : "text-muted hover:bg-surface-2 hover:text-text")}
+          >
+            <Icon className="h-4 w-4" aria-hidden />
+            {text}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
