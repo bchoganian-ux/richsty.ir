@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ListTree, Settings } from "lucide-react";
+import { BadgeCheck, FileText, House, Inbox, LayoutDashboard, ListTree, Settings, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const ITEMS = [
   { href: "/admin", label: "داشبورد", icon: LayoutDashboard },
   { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings },
   { href: "/admin/menus", label: "منوها", icon: ListTree },
+  { href: "/admin/home", label: "صفحه اصلی", icon: House },
+  { href: "/admin/pages", label: "صفحه‌ها", icon: FileText },
+  { href: "/admin/team", label: "تیم", icon: Users },
+  { href: "/admin/badges", label: "نمادهای اعتماد", icon: BadgeCheck },
+  { href: "/admin/messages", label: "پیام‌های تماس", icon: Inbox },
 ];
 
 export function AdminNav() {

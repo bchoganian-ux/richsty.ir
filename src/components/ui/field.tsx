@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 export function Field({
@@ -69,5 +69,37 @@ export function Checkbox({ label, id, className, ...props }: InputHTMLAttributes
       <input id={id} type="checkbox" className="h-4 w-4 accent-accent" {...props} />
       <span>{label}</span>
     </label>
+  );
+}
+
+export function Select({
+  label,
+  error,
+  id,
+  className,
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; error?: string; id: string }) {
+  const errId = error ? `${id}-error` : undefined;
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        aria-invalid={!!error}
+        aria-describedby={errId}
+        className={cn("h-11 w-full rounded-xl border bg-surface px-3 text-text", error ? "border-danger" : "border-border", className)}
+        {...props}
+      >
+        {children}
+      </select>
+      {error && (
+        <p id={errId} className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
