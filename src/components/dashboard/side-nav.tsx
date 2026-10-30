@@ -4,6 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  CalendarCheck,
+  CalendarClock,
+  Package as PackageIcon,
+  Scissors,
+  ShoppingBag,
+  SlidersHorizontal,
+  Tags,
+  Store,
   FileText,
   House,
   Inbox,
@@ -18,22 +26,31 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-type Item = { href: string; label: string; icon: LucideIcon };
+type Item = { href: string; label: string; icon: LucideIcon; group?: string };
 
 // Icons are components, so the lists live here (client side) and pages pick one by name.
 const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
   admin: [
     { href: "/admin", label: "داشبورد", icon: LayoutDashboard },
-    { href: "/admin/users", label: "کاربران", icon: Users },
+    { href: "/admin/bookings", label: "رزروها", icon: CalendarCheck, group: "رزرو و فروش" },
+    { href: "/admin/orders", label: "سفارش‌ها", icon: ShoppingBag },
+    { href: "/admin/schedules", label: "برنامه آرایشگرها", icon: CalendarClock },
+    { href: "/admin/booking-settings", label: "تنظیمات رزرو", icon: SlidersHorizontal },
+    { href: "/admin/catalog/categories", label: "دسته خدمات", icon: Tags, group: "خدمات و فروشگاه" },
+    { href: "/admin/catalog/services", label: "خدمات", icon: Scissors },
+    { href: "/admin/catalog/packages", label: "پکیج‌ها", icon: PackageIcon },
+    { href: "/admin/shop/categories", label: "دسته محصولات", icon: Tags },
+    { href: "/admin/shop/products", label: "محصولات", icon: Store },
+    { href: "/admin/users", label: "کاربران", icon: Users, group: "کاربران" },
     { href: "/admin/audit", label: "گزارش رویدادها", icon: ScrollText },
-    { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings },
+    { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings, group: "سایت" },
     { href: "/admin/menus", label: "منوها", icon: ListTree },
     { href: "/admin/home", label: "صفحه اصلی", icon: House },
     { href: "/admin/pages", label: "صفحه‌ها", icon: FileText },
     { href: "/admin/team", label: "تیم", icon: Users },
     { href: "/admin/badges", label: "نمادهای اعتماد", icon: BadgeCheck },
     { href: "/admin/messages", label: "پیام‌های تماس", icon: Inbox },
-    { href: "/admin/profile", label: "پروفایل من", icon: UserRound },
+    { href: "/admin/profile", label: "پروفایل من", icon: UserRound, group: "حساب من" },
     { href: "/admin/security", label: "امنیت", icon: ShieldCheck },
   ],
   customer: [
@@ -54,9 +71,14 @@ export function SideNav({ variant, label }: { variant: keyof typeof NAVS; label:
   const root = items[0].href;
   return (
     <nav aria-label={label} className="flex flex-wrap gap-1 md:flex-col" data-testid={variant === "admin" ? "admin-nav" : "dashboard-nav"}>
-      {items.map(({ href, label: text, icon: Icon }) => {
+      {items.map(({ href, label: text, icon: Icon, group }) => {
         const active = href === root ? path === href : path === href || path.startsWith(`${href}/`);
-        return (
+        return [
+          group && (
+            <p key={`g-${group}`} className="w-full px-3 pt-3 pb-1 text-xs font-medium text-muted">
+              {group}
+            </p>
+          ),
           <Link
             key={href}
             href={href}
@@ -65,8 +87,8 @@ export function SideNav({ variant, label }: { variant: keyof typeof NAVS; label:
           >
             <Icon className="h-4 w-4" aria-hidden />
             {text}
-          </Link>
-        );
+          </Link>,
+        ];
       })}
     </nav>
   );
