@@ -35,7 +35,15 @@ async function seedCms() {
     create: { id: "site", businessName: "ریچ استایل", tagline: "سالن تخصصی آرایش و پیرایش", footerText: PLACEHOLDER, workingHours: [], socialLinks: [] },
   });
   const menus = [
-    { location: "HEADER" as const, items: [{ label: "خانه", href: "/" }] },
+    {
+      location: "HEADER" as const,
+      items: [
+        { label: "خانه", href: "/" },
+        { label: "تیم ما", href: "/team" },
+        { label: "درباره ما", href: "/about" },
+        { label: "تماس با ما", href: "/contact" },
+      ],
+    },
     { location: "FOOTER" as const, items: [{ label: "خانه", href: "/" }, { label: "ورود", href: "/login" }, { label: "ثبت‌نام", href: "/register" }] },
   ];
   for (const { location, items } of menus) {
@@ -43,11 +51,88 @@ async function seedCms() {
     await db.menuItem.createMany({ data: items.map((i, sortOrder) => ({ ...i, location, sortOrder })) });
     console.log(`Default ${location} menu created.`);
   }
+  // Upgrade an untouched Phase 2A header (only "خانه") with the Phase 2B pages.
+  const header = await db.menuItem.findMany({ where: { location: "HEADER" } });
+  if (header.length === 1 && header[0].href === "/") {
+    const extra = menus[0].items.slice(1);
+    await db.menuItem.createMany({ data: extra.map((i, k) => ({ ...i, location: "HEADER" as const, sortOrder: header[0].sortOrder + 1 + k })) });
+    console.log("Header menu: added team/about/contact links.");
+  }
+}
+
+const LEGAL_NOTE = "**متن نمونه – باید توسط مدیر و مشاور حقوقی بازبینی شود.** این متن هنوز نهایی نیست و تعهد حقوقی ایجاد نمی‌کند.";
+
+const PAGES = [
+  {
+    slug: "about",
+    kind: "ABOUT" as const,
+    title: "درباره ما",
+    isPublished: true,
+    body: `${PLACEHOLDER}
+
+## داستان ما
+اینجا درباره سابقه و رویکرد مجموعه بنویسید.
+
+## چرا ما
+- نکته اول (نمونه)
+- نکته دوم (نمونه)`,
+  },
+  { slug: "contact", kind: "CONTACT" as const, title: "تماس با ما", isPublished: true, body: "برای هماهنگی یا پرسش، از فرم زیر پیام بگذارید." },
+  { slug: "terms", kind: "LEGAL" as const, title: "قوانین و شرایط استفاده", isPublished: false, body: `${LEGAL_NOTE}
+
+## استفاده از سایت
+(متن نمونه)` },
+  { slug: "privacy", kind: "LEGAL" as const, title: "حریم خصوصی", isPublished: false, body: `${LEGAL_NOTE}
+
+## اطلاعاتی که جمع‌آوری می‌کنیم
+(متن نمونه)` },
+  { slug: "cancellation-refund", kind: "LEGAL" as const, title: "قوانین لغو و بازپرداخت", isPublished: false, body: `${LEGAL_NOTE}
+
+## لغو نوبت
+(متن نمونه)
+
+## بازپرداخت
+(متن نمونه)` },
+  { slug: "booking-rules", kind: "LEGAL" as const, title: "قوانین رزرو نوبت", isPublished: false, body: `${LEGAL_NOTE}
+
+## رزرو و حضور
+(متن نمونه)` },
+  { slug: "wallet-payment", kind: "LEGAL" as const, title: "قوانین کیف پول و پرداخت", isPublished: false, body: `${LEGAL_NOTE}
+
+## کیف پول
+(متن نمونه)
+
+## پرداخت
+(متن نمونه)` },
+];
+
+const HOME_SECTIONS = [
+  { type: "HERO" as const, title: "سالن تخصصی آرایش و پیرایش", subtitle: PLACEHOLDER, ctaLabel: "ساخت حساب کاربری", ctaHref: "/register" },
+  { type: "INTRO" as const, title: "درباره مجموعه", body: `${PLACEHOLDER} معرفی کوتاه مجموعه را اینجا بنویسید.`, ctaLabel: "بیشتر بخوانید", ctaHref: "/about" },
+  { type: "SERVICES_PLACEHOLDER" as const, title: "خدمات", subtitle: "فهرست خدمات و قیمت‌ها در فاز بعدی از پنل مدیریت اضافه می‌شود." },
+  { type: "TEAM" as const, title: "تیم ما", subtitle: "آرایشگرها و متخصصان مجموعه" },
+  { type: "CONTACT" as const, title: "تماس با ما", subtitle: "برای هماهنگی با ما در ارتباط باشید.", ctaLabel: "ارسال پیام", ctaHref: "/contact" },
+];
+
+async function seedContent() {
+  // Pages: create missing slugs only; existing pages (and admin edits) are never touched.
+  for (const [sortOrder, page] of PAGES.entries()) {
+    const exists = await db.page.findUnique({ where: { slug: page.slug }, select: { id: true } });
+    if (exists) continue;
+    await db.page.create({ data: { ...page, sortOrder } });
+    console.log(`Page "${page.slug}" created${page.isPublished ? "" : " (draft)"}.`);
+  }
+  if ((await db.homeSection.count()) === 0) {
+    await db.homeSection.createMany({ data: HOME_SECTIONS.map((sec, sortOrder) => ({ ...sec, sortOrder })) });
+    console.log("Default home sections created.");
+  }
+  // No team members, trust badges or testimonials are seeded: only real data, added by the admin.
 }
 
 async function main() {
   await seedAdmin();
   await seedCms();
+  await seedContent();
 }
 
 main()
