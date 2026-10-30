@@ -32,6 +32,21 @@ in sections 2–9 apply to both.
 - Seed: idempotent — settings row created if missing (placeholder texts only, never overwrites edits); a menu's defaults
   (HEADER "خانه", FOOTER خانه/ورود/ثبت‌نام) are added only when that location has no items.
 
+### Implemented in Phase 2B (public pages + content)
+- Models (migration `20261030172310_cms_pages`): `Page` (slug unique, kind ABOUT|CONTACT|LEGAL|CUSTOM, body = limited Markdown,
+  isPublished, SEO fields), `HomeSection` (type, title/subtitle/body, CTA, isActive, sortOrder), `TeamMember` (public profile,
+  specialties JSON, optional photo, optional unique link to a STYLIST user), `TrustBadge` (image required, https link),
+  `Upload` (generated name + thumb, mime, size, dimensions, alt, visibility PUBLIC|PRIVATE), `ContactMessage` (name, phone,
+  message, handled, salted ipHash).
+- Layers: `src/lib/cms/content-schema.ts` (Zod + FormData readers) -> `content-service.ts` (rules, ordering, audit) <-
+  `content-actions.ts` (`assertRole(SUPER_ADMIN)` first; public `submitContactAction` with honeypot + rate limit);
+  reads in `content-queries.ts` (cached, tags `cms:pages|home|team|badges`, explicit public `select`s).
+- Rendering: `src/lib/cms/markdown.ts` parses to plain data; `components/content/rich-text.tsx` renders React text nodes only.
+- Uploads: `src/lib/uploads/validate.ts` (magic bytes, limits, name whitelist) + `service.ts` (sharp decode/re-encode, files in
+  `UPLOAD_DIR/public`, delete when unused); `src/app/media/[file]/route.ts` serves PUBLIC files only.
+- Routes: `/about`, `/contact` (system pages), `/p/[slug]` (LEGAL/CUSTOM), `/team`, `/sitemap.xml`, `/robots.txt`;
+  `src/lib/seo.ts` builds per-page metadata (canonical + Open Graph).
+
 ## 2. Modules
 Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
 Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,

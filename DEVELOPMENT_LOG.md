@@ -28,3 +28,8 @@
 - Ran idempotent seed on dev DB (default HEADER/FOOTER menus created; admin already existed).
 - Added e2e `admin-cms.spec.ts` (settings → footer, header menu item → header, invalid phone / `javascript:` link rejected, customer/stylist no access, guest → login) and `admin-responsive.spec.ts` (admin pages, light + dark, desktop + mobile, no horizontal scroll); shared `tests/e2e/helpers.ts`.
 - Results: unit 70/70, tsc clean, build OK, e2e 41/41. Committed locally "Phase 2A: CMS settings and menus". Phase 2B not started.
+
+## 2026-10-30 — Phase 2B (public pages + content management)
+- Owner approved 2B. Migration `cms_pages`; secure image upload (sharp, magic bytes, WebP re-encode, /media route); admin pages for pages, home sections, team, badges, contact messages; public home, about, team, contact and /p/[slug]; footer legal links + badges; per-page SEO, sitemap, robots; idempotent seed (placeholders + legal drafts, run on dev DB).
+- Fixed `.gitignore` (`uploads/` -> `/uploads/`) so `src/lib/uploads` is tracked.
+- Results: unit 114/114, tsc clean, build OK, e2e 69/69. Checkpoint commits per block + final "Phase 2B: public pages and content management". Phase Three not started.
