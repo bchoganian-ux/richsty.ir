@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-10-30 · Current phase: **Phase Two (2A + 2B) — done, awaiting owner approval**. Next: Phase Three (not started; needs approval).
+Last updated: 2026-10-30 · Current phase: **Phase Three (users, roles, dashboards) — done, awaiting owner approval**. Next: Phase Four (not started; needs approval).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -18,7 +18,8 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 - Phase Zero (audit, docs, plan) — 2026-10-28.
 - Phase One (foundation) — 2026-10-28.
 - Phase 2A (CMS settings + header/footer menus) — 2026-10-30.
-- Phase 2B (public pages + admin-managed content) — 2026-10-30, pending approval.
+- Phase 2B (public pages + admin-managed content) — 2026-10-30.
+- Phase Three (users, roles, dashboards, admin 2FA) — 2026-10-30, pending approval.
 
 ## Phase 2A — CMS settings + menus — DONE (2026-10-30)
 | Area | Status | Notes |
@@ -37,7 +38,30 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
-## Phase 2B — public pages + content management — DONE (2026-10-30), awaiting owner approval
+## Phase Three — users, roles, dashboards — DONE (2026-10-30), awaiting owner approval
+| Area | Status | Notes |
+|---|---|---|
+| Migration `20261030174950_users_admin` | Implemented + tested | User: lastLoginAt, mustChangePassword, totpSecretEnc, totpEnabledAt, totpLastStep; tables RecoveryCode, LoginChallenge; applied to dev + test DB (existing accounts unchanged) |
+| /admin/users | Implemented + tested | search (name / phone, Persian digits ok), filters (role, status, deleted), 20 per page; detail page with recent events |
+| Create user (any role) | Implemented + tested | temp password (14 chars) shown once, stored only as argon2id hash; mustChangePassword set |
+| Edit / role / status / soft delete / password reset | Implemented + tested | role change and deactivation end the user's sessions; delete is soft only; reset = new temp password shown once + logout everywhere |
+| Self-protection + last super admin | Implemented + tested | admin cannot change own role/status/deletion/reset here; in a DB transaction all active SUPER_ADMIN rows are locked (FOR UPDATE, id order) and the actor must still be one of them, so at least one active SUPER_ADMIN always remains (tested with simultaneous mutual demote/deactivate/delete) |
+| /admin/audit | Implemented + tested | filters: action (exact or prefix), actor (name/phone), date range (Tehran days), 50 per page |
+| Profile (all roles) | Implemented + tested | /account/profile, /stylist/profile, /admin/profile: name + email; phone change disabled until SMS verification exists |
+| Change password (all roles) | Implemented + tested | current password required, 5 tries / 15 min, other sessions logged out; forced via /change-password when mustChangePassword (pages redirect, role-protected actions refused) |
+| Admin 2FA (TOTP) | Implemented + tested | otpauth (RFC 6238, SHA-1/6 digits/30 s, ±1 step), QR via qrcode + manual key; secret AES-256-GCM encrypted with TOTP_ENCRYPTION_KEY; each time step accepted once (replay protection); 10 single-use recovery codes (SHA-256 hashed, shown once); disable needs password + code |
+| 2FA login | Implemented + tested | after the password, a 5-minute pending challenge (DB, hashed id in httpOnly cookie `rs_2fa`); max 5 wrong codes per challenge, 10 per user and 20 per IP per 15 min; no session until the code is right |
+| 2FA policy | Decision (default) | optional; the admin area shows a banner until it is enabled. Owner decision: make it mandatory for admins? |
+| Dashboards | Implemented + tested | sidebar for admin / customer / stylist; customer + stylist overview show empty states naming the phase (booking = Phase Four; shop, wallet, tickets = later phases); stylist sees linked team profile read-only |
+| Admin metrics | Implemented + tested | total (not deleted), per role, active (ACTIVE + not deleted), "logged in within last 30 days" (lastLoginAt), new accounts 7 / 30 days; definitions written on the page |
+| Audit log | Implemented + tested | user.created/updated/role_changed/status_changed/deleted/password_reset/profile_updated, auth.password_changed, auth.2fa_enabled/disabled/failed, auth.recovery_code_used |
+
+Tests (owner's PC, 2026-10-30): unit **138/138** (114 old + 24 users/2FA), `tsc --noEmit` clean, `npm run build` OK,
+e2e **106/106** (69 old + 13 `users.spec.ts` + 24 `dashboard-responsive.spec.ts` = 12 desktop + 12 mobile).
+New dependencies: `otpauth` 9.5.2, `qrcode` 1.5 (+ `@types/qrcode` dev).
+`TOTP_ENCRYPTION_KEY` was generated into the owner's `.env` (random 32 bytes, not printed). The owner's real admin account was not changed (no 2FA enabled, password untouched).
+
+## Phase 2B — public pages + content management — DONE (2026-10-30)
 | Area | Status | Notes |
 |---|---|---|
 | Migration `20261030172310_cms_pages` | Implemented + tested | Page, HomeSection, TeamMember, TrustBadge, Upload, ContactMessage (+ enums PageKind, HomeSectionType, UploadVisibility); applied to dev + test DB |
@@ -77,8 +101,8 @@ New dependency: `sharp` 0.34.5 (image decoding/re-encoding).
 | Rate limiting | Implemented + tested | DB-backed: login 20/15min per IP + 5/15min per phone; register 5/h per IP |
 | Audit log | Implemented | register, login, failed login, seed admin creation |
 | Super admin seed | Implemented + tested (cloud) | `npm run db:seed`, values from .env, refuses weak/default password |
-| Password reset | **Blocked** | needs an SMS (or email) provider; table exists. Until then the admin will reset passwords (Phase Three) |
-| Admin 2FA | Not implemented | planned with admin tools (Phase Three) |
+| Password reset | Partial | self-service reset blocked (needs an SMS or email provider); admin reset with a one-time temp password works (Phase Three) |
+| Admin 2FA | Implemented + tested (Phase Three) | optional TOTP + recovery codes |
 | Open-redirect protection | Implemented + tested | `next` param only same-site paths |
 
 ## Files (main)
@@ -103,6 +127,10 @@ Migration `20261028203303_init`. MariaDB, utf8mb4. Test DB must be named `*_test
 - Server-action body limit raised to 6 MB for image uploads (applies to all actions; auth and contact stay rate-limited).
 - Uploaded files live on local disk (`UPLOAD_DIR`); back them up together with the database. Replaced/deleted images are removed.
 - Contact messages are not forwarded by email/SMS (no provider yet); the admin reads them in /admin/messages.
+- `TOTP_ENCRYPTION_KEY` must be backed up with the database and kept secret; if it is lost or changed, admins with 2FA must use a recovery code or have 2FA cleared in the DB.
+- Phone numbers can be changed only by an admin (no SMS verification yet).
+- E2E specs clear the login rate-limit table on the test DB between specs (the whole suite logs in from one IP).
+- The 2FA "enabled" state in the admin sidebar banner refreshes on a full page load.
 - Team members are public profiles, only optionally linked to stylist accounts (deeper stylist profiles come later).
 - `next start` warns that it does not match `output: standalone` (e2e uses it on purpose; production will use `node .next/standalone/server.js`).
 - Behind a reverse proxy, client IP comes from `X-Forwarded-For`; on hosting it must be set by a trusted proxy only.
@@ -114,12 +142,13 @@ Payment, SMS, AI: not started, no credentials.
 Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main` (Phase One commit `fe207c1`). No remote. `AGENTS.md` is generated by `next dev` and intentionally left uncommitted.
 
 ## Next recommended action
-1. Owner: review Phase Two on localhost (/, /about, /team, /contact, /admin/*), replace placeholder texts, add real team members, write the legal texts (with a legal adviser) and publish them, add only real trust badges.
-2. Optional: set `IP_HASH_SALT` in `.env` to a long random value if contact-message IP hashes are wanted.
-3. After approval: **Phase Three** (per the owner's plan; includes admin user tools such as admin password reset and admin 2FA). Not started.
+1. Owner: review Phase Three on localhost (/admin/users, /admin/audit, /admin/security, /account, /stylist). Enabling 2FA on your own admin account is your choice (keep the recovery codes safe).
+2. Back up `.env` (TOTP_ENCRYPTION_KEY) together with the database.
+3. After approval: **Phase Four** (booking: services, stylist schedules, slots, appointments). Not started.
 
 ## Decisions still open
 - Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Eight/Nine.
-- SMS provider (for password reset, OTP, reminders) — needed for password reset.
+- SMS provider (for password reset, OTP, reminders, phone-number change) — needed for self-service password reset.
+- Make admin 2FA mandatory? (currently optional with a banner).
 - Real business texts, legal texts and trust badges (owner).
 - Later: payment gateway, commission rates, cancellation/no-show/refund rules, wallet rules, legal texts, real trust badges.

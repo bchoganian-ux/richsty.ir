@@ -47,6 +47,21 @@ in sections 2–9 apply to both.
 - Routes: `/about`, `/contact` (system pages), `/p/[slug]` (LEGAL/CUSTOM), `/team`, `/sitemap.xml`, `/robots.txt`;
   `src/lib/seo.ts` builds per-page metadata (canonical + Open Graph).
 
+### Implemented in Phase Three (users, roles, dashboards)
+- Models (migration `20261030174950_users_admin`): User + `lastLoginAt`, `mustChangePassword`, `totpSecretEnc`, `totpEnabledAt`,
+  `totpLastStep`; `RecoveryCode` (userId, SHA-256 codeHash, usedAt); `LoginChallenge` (SHA-256 id, userId, expiresAt, attempts, nextPath).
+- Guards: `requireUser` redirects to `/change-password` while `mustChangePassword`; `assertRole` refuses then; `assertUser`
+  for self-service actions (change-password allowed while pending).
+- Users: `src/lib/users/{schema,service,queries,actions}.ts`. Role/status/delete run in a transaction that first locks all
+  active SUPER_ADMIN rows (`FOR UPDATE`, id order) and then the target row; actor must still be an active admin, target
+  must not be the actor, and an active SUPER_ADMIN must remain. Role change / deactivation / delete / reset end sessions.
+- 2FA: `src/lib/auth/crypto.ts` (AES-256-GCM, "v1.iv.tag.data"), `totp.ts` (otpauth, ±1 step, replay via totpLastStep,
+  recovery codes), `two-factor.ts` (enrollment, conditional updates so a code is used once, login challenge).
+  Login: password OK + 2FA on -> challenge cookie `rs_2fa` (5 min) -> `/login/2fa` -> session.
+- UI: `components/dashboard/{side-nav,dashboard-layout,empty-state}.tsx` shared by /admin, /account, /stylist;
+  `components/account/*` (profile, change password, one-time secret display).
+- Metrics: `getUserMetrics()` in `src/lib/users/queries.ts` (definitions in code comments and on the page).
+
 ## 2. Modules
 Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
 Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,

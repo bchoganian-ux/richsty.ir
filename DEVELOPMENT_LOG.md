@@ -33,3 +33,8 @@
 - Owner approved 2B. Migration `cms_pages`; secure image upload (sharp, magic bytes, WebP re-encode, /media route); admin pages for pages, home sections, team, badges, contact messages; public home, about, team, contact and /p/[slug]; footer legal links + badges; per-page SEO, sitemap, robots; idempotent seed (placeholders + legal drafts, run on dev DB).
 - Fixed `.gitignore` (`uploads/` -> `/uploads/`) so `src/lib/uploads` is tracked.
 - Results: unit 114/114, tsc clean, build OK, e2e 69/69. Checkpoint commits per block + final "Phase 2B: public pages and content management". Phase Three not started.
+
+## 2026-10-30 — Phase Three (users, roles, dashboards)
+- Owner approved Phase Three. Migration `users_admin`; admin user management (/admin/users, create with one-time temp password, edit, role, activate/deactivate, soft delete, password reset) with self-protection and a locked last-super-admin invariant; audit viewer /admin/audit; self-service profile + change password + forced change; optional admin TOTP 2FA (encrypted secret, recovery codes, pending login challenge) with banner; sidebar dashboards for admin/customer/stylist with phase-named empty states; admin user metrics.
+- Generated TOTP_ENCRYPTION_KEY into .env (not printed); owner's admin account untouched.
+- Results: unit 138/138, tsc clean, build OK, e2e 106/106. Checkpoint commits per block + final "Phase 3: users, roles and dashboards". Phase Four not started.
