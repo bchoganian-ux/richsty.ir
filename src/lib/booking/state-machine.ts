@@ -1,3 +1,5 @@
+import { toPersianDigits } from "@/lib/format";
+
 // Booking state machine: the ONLY place that decides which status changes are allowed.
 // Every change goes through `checkTransition`; the service applies it in a locked transaction.
 
@@ -58,7 +60,7 @@ const ARRIVAL_WINDOW_MIN = 60; // stylist can mark "arrived" from 60 minutes bef
 const withinPolicy = (party: Party, c: TransitionContext) =>
   party === "ADMIN" || c.now.getTime() <= c.startsAt.getTime() - c.customerChangeCutoffHours * 3_600_000
     ? null
-    : `تغییر یا لغو تا ${c.customerChangeCutoffHours} ساعت قبل از نوبت ممکن است. برای تغییر با مجموعه تماس بگیرید.`;
+    : `تغییر یا لغو تا ${toPersianDigits(String(c.customerChangeCutoffHours))} ساعت قبل از نوبت ممکن است. برای تغییر با مجموعه تماس بگیرید.`;
 const needsAfterPhoto = (_p: Party, c: TransitionContext) => (c.afterPhotos > 0 ? null : "ابتدا حداقل یک عکس «بعد» بارگذاری کنید.");
 
 export const TRANSITIONS: Rule[] = [
