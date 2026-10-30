@@ -20,6 +20,6 @@ export default defineConfig({
     command: `npx next start -p ${PORT}`,
     port: PORT,
     reuseExistingServer: false,
-    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", NODE_ENV: "production" },
+    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", NODE_ENV: "production", UPLOAD_DIR: "uploads/e2e" },
   },
 });

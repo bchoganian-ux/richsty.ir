@@ -8,11 +8,14 @@ import { testDatabaseUrl } from "../support/test-db";
 export const ADMIN = { phone: "09129990000", password: "e2e-admin-password" };
 export const STYLIST = { phone: "09129990001", password: "e2e-stylist-password" };
 export const CUSTOMER = { phone: "09129990002", password: "e2e-customer-password" };
+/** Uploads written by the e2e server (git-ignored, wiped on every run). */
+export const E2E_UPLOAD_DIR = "uploads/e2e";
 
 export default async function setup() {
   const url = testDatabaseUrl();
   // Cached CMS data from a previous run must not survive the DB reset.
   rmSync(".next/cache/fetch-cache", { recursive: true, force: true });
+  rmSync(E2E_UPLOAD_DIR, { recursive: true, force: true });
   execSync("npx prisma migrate deploy", { stdio: "ignore", env: { ...process.env, DATABASE_URL: url } });
   const db = new PrismaClient({ adapter: new PrismaMariaDb(url.replace(/^mysql:\/\//, "mariadb://")) });
   await db.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS=0");
@@ -24,5 +27,20 @@ export default async function setup() {
   await db.user.create({ data: { name: "مشتری تست", phone: CUSTOMER.phone, passwordHash: await hash(CUSTOMER.password, opts), role: "CUSTOMER" } });
   await db.siteSetting.create({ data: { id: "site", businessName: "ریچ استایل", tagline: "سالن تخصصی آرایش و پیرایش", workingHours: [], socialLinks: [] } });
   await db.menuItem.create({ data: { location: "HEADER", label: "خانه", href: "/", sortOrder: 0 } });
+  await db.page.createMany({
+    data: [
+      { slug: "about", kind: "ABOUT", title: "درباره ما", body: "متن نمونه درباره ما", isPublished: true, sortOrder: 0 },
+      { slug: "contact", kind: "CONTACT", title: "تماس با ما", body: "از فرم زیر پیام بگذارید.", isPublished: true, sortOrder: 1 },
+      { slug: "terms", kind: "LEGAL", title: "قوانین و شرایط", body: "پیش‌نویس", isPublished: false, sortOrder: 2 },
+    ],
+  });
+  await db.homeSection.createMany({
+    data: [
+      { type: "HERO", title: "سالن تخصصی آرایش و پیرایش", subtitle: "متن نمونه", ctaLabel: "ساخت حساب کاربری", ctaHref: "/register", sortOrder: 0 },
+      { type: "SERVICES_PLACEHOLDER", title: "خدمات", sortOrder: 1 },
+      { type: "TEAM", title: "تیم ما", sortOrder: 2 },
+      { type: "CONTACT", title: "تماس با ما", ctaLabel: "ارسال پیام", ctaHref: "/contact", sortOrder: 3 },
+    ],
+  });
   await db.$disconnect();
 }
