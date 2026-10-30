@@ -63,7 +63,8 @@ export async function deleteUploadIfUnused(id: string | null | undefined, actor:
   const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true, catalogImages: true, bookingPhotos: true } } } });
   if (!u || u._count.teamMembers > 0 || u._count.badges > 0 || u._count.catalogImages > 0 || u._count.bookingPhotos > 0) return;
   await db.upload.delete({ where: { id } });
-  for (const f of [u.path, u.thumbPath]) if (f && isSafeMediaName(f)) await rm(path.join(dirFor(u.visibility), f), { force: true });
+  // Both folders: a file must never survive its row, whatever its visibility was when stored.
+  for (const f of [u.path, u.thumbPath]) if (f && isSafeMediaName(f)) for (const dir of [publicUploadDir(), privateUploadDir()]) await rm(path.join(dir, f), { force: true });
   await audit({ action: "upload.deleted", actorId: actor.id, targetType: "Upload", targetId: id, ip: actor.ip });
 }
 
