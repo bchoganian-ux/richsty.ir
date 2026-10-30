@@ -10,10 +10,13 @@ export class ForbiddenError extends Error {
   }
 }
 
-/** For pages: sends guests to login. */
-export async function requireUser(nextPath?: string) {
+export const CHANGE_PASSWORD_PATH = "/change-password";
+
+/** For pages: sends guests to login, and users who must change their password to the change-password page. */
+export async function requireUser(nextPath?: string, opts: { allowPendingPasswordChange?: boolean } = {}) {
   const user = await getCurrentUser();
   if (!user) redirect(nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login");
+  if (user.mustChangePassword && !opts.allowPendingPasswordChange) redirect(CHANGE_PASSWORD_PATH);
   return user;
 }
 
@@ -23,9 +26,16 @@ export async function requireRolePage(allowed: readonly Role[], nextPath?: strin
   return hasRole(user.role, allowed) ? { user, forbidden: false as const } : { user, forbidden: true as const };
 }
 
-/** For server actions and route handlers: throws if not allowed. */
+/** For server actions and route handlers: throws if not allowed (also while a password change is pending). */
 export async function assertRole(allowed: readonly Role[]) {
   const user = await getCurrentUser();
-  if (!user || !hasRole(user.role, allowed)) throw new ForbiddenError();
+  if (!user || !hasRole(user.role, allowed) || user.mustChangePassword) throw new ForbiddenError();
+  return user;
+}
+
+/** Any signed-in user (actions), optionally allowing a pending password change. */
+export async function assertUser(opts: { allowPendingPasswordChange?: boolean } = {}) {
+  const user = await getCurrentUser();
+  if (!user || (user.mustChangePassword && !opts.allowPendingPasswordChange)) throw new ForbiddenError();
   return user;
 }

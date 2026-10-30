@@ -6,7 +6,16 @@ export const SESSION_COOKIE = "rs_session";
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const RENEW_BEFORE_MS = 15 * 24 * 60 * 60 * 1000; // slide expiry when < 15 days left
 
-export type SessionUser = { id: string; name: string; phone: string; role: Role; status: UserStatus };
+export type SessionUser = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  role: Role;
+  status: UserStatus;
+  mustChangePassword: boolean;
+  twoFactorEnabled: boolean;
+};
 
 export function generateToken(): string {
   return randomBytes(32).toString("base64url");
@@ -39,7 +48,9 @@ export async function validateSessionToken(
   const id = hashToken(token);
   const session = await db.session.findUnique({
     where: { id },
-    include: { user: { select: { id: true, name: true, phone: true, role: true, status: true, deletedAt: true } } },
+    include: {
+      user: { select: { id: true, name: true, phone: true, email: true, role: true, status: true, deletedAt: true, mustChangePassword: true, totpEnabledAt: true } },
+    },
   });
   if (!session) return null;
   const now = Date.now();
@@ -47,7 +58,8 @@ export async function validateSessionToken(
     await db.session.deleteMany({ where: { id } });
     return null;
   }
-  const { deletedAt, ...user } = session.user;
+  const { deletedAt, totpEnabledAt, ...rest } = session.user;
+  const user: SessionUser = { ...rest, twoFactorEnabled: !!totpEnabledAt };
   if (deletedAt || user.status !== "ACTIVE") {
     await db.session.deleteMany({ where: { userId: user.id } });
     return null;
@@ -68,4 +80,9 @@ export async function invalidateSession(token: string) {
 
 export async function invalidateAllUserSessions(userId: string) {
   await db.session.deleteMany({ where: { userId } });
+}
+
+/** Logs the user out everywhere except the session with `keepToken`. */
+export async function invalidateOtherSessions(userId: string, keepToken: string | undefined) {
+  await db.session.deleteMany({ where: { userId, ...(keepToken ? { NOT: { id: hashToken(keepToken) } } : {}) } });
 }
