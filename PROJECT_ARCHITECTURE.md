@@ -19,6 +19,19 @@ in sections 2–9 apply to both.
 - Logging: JSON lines to stdout/stderr, keys like password/token/secret redacted; `onRequestError` hook.
 - Theme: inline head script sets `data-theme` before paint; Tailwind `dark:` variant bound to `[data-theme=dark]`.
 
+### Implemented in Phase 2A (CMS settings + menus)
+- Models (migration `20261029211914_cms_settings_menus`):
+  - `SiteSetting` — singleton row `id = "site"`: businessName, tagline, phone, email, address, footerText,
+    seoTitle, seoDescription, `workingHours` JSON (`[]` or 7 days `{day, closed, open, close}`), `socialLinks` JSON (`[{label, url}]`, https only, max 6).
+  - `MenuItem` — location (enum `MenuLocation`: HEADER | FOOTER), label, href, sortOrder, isActive, openInNewTab.
+- Layers: `src/lib/cms/schema.ts` (Zod; href = internal "/path" or https URL, no `//`, `javascript:`, `data:`, `http:`) →
+  `service.ts` (writes, ordering, audit `cms.*`) ← `actions.ts` (server actions, `assertRole(SUPER_ADMIN)` first, then `updateTag`).
+- Reads: `queries.ts` — public `getSiteSettings()` / `getMenu(location)` via `unstable_cache` tags `cms:settings` / `cms:menus`
+  (300 s safety revalidate; DB errors fall back to placeholder settings / empty menus); admin pages use uncached loaders.
+- Consumers: header (HEADER menu, desktop + mobile), footer (settings + FOOTER menu), root metadata, home hero.
+- Seed: idempotent — settings row created if missing (placeholder texts only, never overwrites edits); a menu's defaults
+  (HEADER "خانه", FOOTER خانه/ورود/ثبت‌نام) are added only when that location has no items.
+
 ## 2. Modules
 Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
 Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,

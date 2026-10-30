@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-10-29 · Current phase: **Phase 2A (CMS settings + menus) — PAUSED, in progress** (owner request)
+Last updated: 2026-10-30 · Current phase: **Phase 2A (CMS settings + menus) — done, awaiting owner approval**. Next: Phase 2B (not started; needs approval).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -16,28 +16,25 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 
 ## Completed phases
 - Phase Zero (audit, docs, plan) — 2026-10-28.
-- Phase One (foundation) — 2026-10-28, pending approval.
+- Phase One (foundation) — 2026-10-28.
+- Phase 2A (CMS settings + header/footer menus) — 2026-10-30, pending approval.
 
-## Phase 2A — PAUSED (in progress, 2026-10-29)
-Owner approved 2A only (not 2B). Paused at owner request; resume from "Next step" below.
+## Phase 2A — CMS settings + menus — DONE (2026-10-30), awaiting owner approval
+| Area | Status | Notes |
+|---|---|---|
+| Migration `20261029211914_cms_settings_menus` | Implemented + tested | `SiteSetting` singleton + `MenuItem` (enum `MenuLocation` HEADER/FOOTER); applied to dev `richstyle` and `richstyle_test` |
+| Seed defaults | Implemented + run on dev DB | idempotent; placeholder settings + HEADER "خانه" + FOOTER خانه/ورود/ثبت‌نام (no fake contact info, badges or testimonials) |
+| Validation (Zod) | Implemented + tested | href "/path" or https only (blocks `//`, `/\`, `javascript:`, `data:`, `http:`); social https only; phone 11 digits from 0 (Persian digits OK); email; lengths; hours [] or 7 days, close > open |
+| Cached reads | Implemented + tested | `unstable_cache` tags `cms:settings` / `cms:menus`, cleared by `updateTag` on every admin write; 300 s safety revalidate; DB-error fallback |
+| /admin/settings | Implemented + tested | business info, hours editor, 6 social rows, footer text, SEO defaults |
+| /admin/menus | Implemented + tested | per location: add/edit/delete (confirm), up/down, active, new tab, move between menus |
+| Authorization | Implemented + tested | role check on every page and every action; customer/stylist see "no access"; guest → login |
+| Audit log | Implemented + tested (unit) | cms.settings_updated, cms.menu_created/updated/deleted/reordered |
+| Header / footer / metadata from CMS | Implemented + tested | footer trust-badge area left empty for 2B |
+| Admin pages light/dark + mobile | Tested (e2e) | no horizontal scroll on desktop and Pixel 7, both themes |
 
-Done (steps of the 2A brief):
-1. Migration `20261029211914_cms_settings_menus` (SiteSetting singleton + MenuItem, enum MenuLocation) — **created and applied to dev DB `richstyle`**; applied to `richstyle_test` by the unit-test run.
-2. Seed extended (`prisma/seed.ts`, idempotent: placeholder settings + HEADER "خانه" + FOOTER خانه/ورود/ثبت‌نام). Code done; **not yet run on the dev DB** (so the header currently has no "خانه" link).
-3. Data access `src/lib/cms/queries.ts`: `getSiteSettings()`, `getMenu()` via `unstable_cache` + tags (`cms:settings`, `cms:menus`, 300 s safety revalidate), DB-error fallback to placeholders; uncached loaders for admin.
-4. Validation `src/lib/cms/schema.ts` (Zod): href = "/path" (not "//", "/\\") or https URL; social links https only; phone 11 digits starting 0 (Persian digits OK); email; lengths; working hours [] or 7 days, close > open.
-5. Admin UI: `src/app/admin/layout.tsx` (sidebar داشبورد/تنظیمات سایت/منوها), `/admin/settings` (all fields, hours editor, 6 social rows), `/admin/menus` (per location: add/edit/delete with confirm, up/down, active, new tab, move between menus). Role check on every page and every action (`src/lib/cms/actions.ts` → `src/lib/cms/service.ts`). Audit: cms.settings_updated, cms.menu_created/updated/deleted/reordered. Shared `src/lib/form.ts` (FormState, fieldErrors) now also used by auth actions; new UI: TextArea, Checkbox, ActionForm.
-6. Header uses HEADER menu (desktop + mobile); footer shows business name, tagline, footerText, phone/email/address, working hours, social links, FOOTER menu; trust-badge area unchanged (2B). Root metadata + home hero read settings.
-7. Unit tests `tests/unit/cms.test.ts` — **70/70 unit tests pass** (31 old + 39 new: href/url incl. javascript:/data:/http:/"//", settings schema, service order/limits/audit, every CMS action rejects guest/customer/stylist). `tsc --noEmit` clean.
-
-Left:
-- Run `npm.cmd run db:seed` on the dev DB (adds the default menus).
-- 7 (e2e): write `tests/e2e/admin-cms.spec.ts` (admin edits name/phone → footer; adds header item → header; customer/stylist "no access" on /admin/settings and /admin/menus; guest → login) and `tests/e2e/admin-responsive.spec.ts` (admin pages, both themes, mobile no horizontal scroll). E2E global-setup already resets CMS tables, clears `.next/cache/fetch-cache`, adds an e2e CUSTOMER user and CMS rows.
-- Run `npm.cmd run build` and `npm.cmd run test:e2e` (not run yet for 2A); manual look at the admin pages in light/dark/mobile.
-- 8: PROJECT_ARCHITECTURE.md (CMS models/caching) and final docs; review diff; commit "Phase 2A: CMS settings and menus" (local only).
-- 9: end-of-phase report to the owner.
-
-Next step: `npm.cmd run db:seed`, then write the two e2e specs, then build + all tests.
+Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
+e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
 ## Phase One — what exists
 | Area | Status | Notes |
@@ -79,7 +76,8 @@ Migration `20261028203303_init`. MariaDB, utf8mb4. Test DB must be named `*_test
 ## Known issues / limitations
 - CSP uses `'unsafe-inline'` for scripts (Next.js inline bootstrap). Plan: nonce-based CSP before release (Phase Nine).
 - Forbidden pages return HTTP 200 with a "no access" message (Next `forbidden()` is still experimental). No data leaks; revisit later.
-- Header nav only has "Home" until Phase Two pages exist.
+- Header/footer menus are admin-editable, but only "Home", login and register pages exist until 2B adds public pages.
+- `next start` warns that it does not match `output: standalone` (e2e uses it on purpose; production will use `node .next/standalone/server.js`).
 - Behind a reverse proxy, client IP comes from `X-Forwarded-For`; on hosting it must be set by a trusted proxy only.
 
 ## External services
@@ -89,8 +87,8 @@ Payment, SMS, AI: not started, no credentials.
 Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main` (Phase One commit `fe207c1`). No remote. `AGENTS.md` is generated by `next dev` and intentionally left uncommitted.
 
 ## Next recommended action
-1. Owner: run the app on the PC (README steps) or allow a Remote Control session so Claude can install, migrate, test and start it on localhost, and init git.
-2. After approval: **Phase Two — public website + CMS** (settings, header/footer/menus content, pages: home sections, about, team, contact, legal pages, footer trust badges, SEO fields). Size: large.
+1. Owner: review Phase 2A on localhost (`/admin/settings`, `/admin/menus`) and replace the placeholder texts with real business info.
+2. After approval: **Phase 2B — public pages** (home sections, about, team, contact, legal pages, footer trust badges, SEO fields). Size: large. Not started.
 
 ## Decisions still open
 - Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Eight/Nine.

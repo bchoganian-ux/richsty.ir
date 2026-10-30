@@ -23,3 +23,8 @@
 ## 2026-10-29 — Phase 2A (CMS settings + menus) — paused
 - Migration `cms_settings_menus` applied (dev + test DB). CMS schema/queries/service/actions, admin layout + /admin/settings + /admin/menus, DB-driven header/footer/metadata, seed defaults (not yet run on dev DB).
 - Unit tests 70/70, tsc clean. E2E specs, build and e2e run still to do. Paused at owner request; see PROJECT_STATUS.md.
+
+## 2026-10-30 — Phase 2A finished
+- Ran idempotent seed on dev DB (default HEADER/FOOTER menus created; admin already existed).
+- Added e2e `admin-cms.spec.ts` (settings → footer, header menu item → header, invalid phone / `javascript:` link rejected, customer/stylist no access, guest → login) and `admin-responsive.spec.ts` (admin pages, light + dark, desktop + mobile, no horizontal scroll); shared `tests/e2e/helpers.ts`.
+- Results: unit 70/70, tsc clean, build OK, e2e 41/41. Committed locally "Phase 2A: CMS settings and menus". Phase 2B not started.
