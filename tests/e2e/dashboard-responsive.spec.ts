@@ -4,8 +4,8 @@ import { clearRateLimits, horizontalOverflow, loggedInPage } from "./helpers";
 
 // New Phase Three pages, in both projects (desktop + Pixel 7) and both themes.
 const AREAS = [
-  { name: "admin", user: ADMIN, paths: ["/admin", "/admin/users", "/admin/users/new", "/admin/audit", "/admin/security", "/admin/profile", "/admin/catalog/services", "/admin/shop/products", "/admin/bookings", "/admin/schedules", "/admin/booking-settings"] },
-  { name: "customer", user: CUSTOMER, paths: ["/account", "/account/profile", "/account/security", "/account/bookings", "/book"] },
+  { name: "admin", user: ADMIN, paths: ["/admin", "/admin/users", "/admin/users/new", "/admin/audit", "/admin/security", "/admin/profile", "/admin/catalog/services", "/admin/shop/products", "/admin/bookings", "/admin/schedules", "/admin/booking-settings", "/admin/orders"] },
+  { name: "customer", user: CUSTOMER, paths: ["/account", "/account/profile", "/account/security", "/account/bookings", "/book", "/cart", "/account/orders"] },
   { name: "stylist", user: STYLIST, paths: ["/stylist", "/stylist/profile", "/stylist/security", "/stylist/bookings", "/stylist/schedule"] },
 ];
 
