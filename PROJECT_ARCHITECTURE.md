@@ -62,6 +62,36 @@ in sections 2–9 apply to both.
   `components/account/*` (profile, change password, one-time secret display).
 - Metrics: `getUserMetrics()` in `src/lib/users/queries.ts` (definitions in code comments and on the page).
 
+### Implemented in Phase Four (catalog, booking, shop orders)
+- Catalog models: `ServiceCategory` (icon name from `src/lib/catalog/icons.tsx`), `Service` (priceRials BigInt, durationMin,
+  isActive/isBookable/isFeatured), `Package` (+ `PackageService`), `StylistService`, `ProductCategory`, `Product` (stock null =
+  unlimited), `CatalogImage` (public Upload per service/package/product), `BookingSetting` singleton. Code: `src/lib/catalog/*`,
+  money helpers `src/lib/money.ts` (parse/format, Rial/Toman display, never floats).
+- Scheduling: `StylistWorkingHours`, `StylistBreak` (weekday 0 = Saturday, minutes after Tehran midnight), `StylistTimeOff` (UTC).
+  `src/lib/booking/time.ts` (fixed UTC+03:30), `availability.ts` (pure `computeSlots`).
+- Booking: `Booking` (price/name/duration snapshot, status, paymentStatus record-only, requestedStartsAt for reschedules,
+  arrivedAt/By), `BookingStatusHistory`, `BookingPhoto` (PRIVATE Upload). Service: `src/lib/booking/service.ts`.
+- **Lock strategy (bookings):** create = transaction at READ COMMITTED; first statement `SELECT … FROM User WHERE id = stylist
+  FOR UPDATE`; then the slot is recomputed inside the transaction (hours, breaks, time off, blocking bookings) and the row
+  inserted. All writers for one stylist queue on that row, and READ COMMITTED makes the check see rows committed while waiting
+  (REPEATABLE READ would keep an older snapshot). Status changes lock the booking row (`FOR UPDATE`); approving a reschedule
+  also takes the stylist lock. Order: booking row → stylist row, never the reverse.
+- **Booking state machine** (`state-machine.ts`, one table; ADMIN is allowed on every rule):
+  PENDING_STYLIST_REVIEW → AWAITING_APPOINTMENT (stylist/admin) | REJECTED (stylist/admin, reason) | CANCELLED (customer within policy);
+  AWAITING_APPOINTMENT → IN_PROGRESS (stylist, from 60 min before start; records time + actor) | CANCELLED / RESCHEDULE_REQUESTED
+  (customer within policy) | NO_SHOW (stylist, after start); RESCHEDULE_REQUESTED → AWAITING_APPOINTMENT (stylist: approve = move
+  to requested time if still free, or decline) | CANCELLED (customer within policy); IN_PROGRESS → AWAITING_FINAL_CONFIRMATION
+  (stylist, ≥ 1 AFTER photo, when customer confirmation is on) | COMPLETED (when it is off; admin always); AWAITING_FINAL_CONFIRMATION
+  → COMPLETED (customer). Same status again = no-op. Blocking statuses (hold the slot): all except REJECTED and CANCELLED.
+- Private photos: `UPLOAD_DIR/private`, `/bookings/photos/[id]` checks the viewer (customer owner / assigned stylist / admin), else 404.
+- Shop: `CartItem` (unique per user+product), `Order` (status, fulfillment PICKUP|DELIVERY, totals BigInt, stockRestored),
+  `OrderItem` (name + unit price snapshot), `OrderStatusHistory`. Checkout locks the user's cart rows, then per line
+  `UPDATE Product SET stock = stock - q WHERE id = ? AND stock >= q` (null stock skipped); any failure rolls everything back.
+- **Order state machine** (`src/lib/shop/order-state.ts`): PENDING_PAYMENT → PAID (admin, manual) | CANCELLED (customer/admin, restock);
+  PAID → PROCESSING | REFUND_PENDING (reason, restock); PROCESSING → SHIPPED (delivery) | READY_FOR_PICKUP (pickup) | REFUND_PENDING
+  (reason, restock); SHIPPED / READY_FOR_PICKUP → DELIVERED; REFUND_PENDING → REFUNDED. Restock happens once (`stockRestored`).
+- Test DB wipe runs in one transaction (FOREIGN_KEY_CHECKS is per connection).
+
 ## 2. Modules
 Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
 Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,

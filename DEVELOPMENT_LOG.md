@@ -38,3 +38,10 @@
 - Owner approved Phase Three. Migration `users_admin`; admin user management (/admin/users, create with one-time temp password, edit, role, activate/deactivate, soft delete, password reset) with self-protection and a locked last-super-admin invariant; audit viewer /admin/audit; self-service profile + change password + forced change; optional admin TOTP 2FA (encrypted secret, recovery codes, pending login challenge) with banner; sidebar dashboards for admin/customer/stylist with phase-named empty states; admin user metrics.
 - Generated TOTP_ENCRYPTION_KEY into .env (not printed); owner's admin account untouched.
 - Results: unit 138/138, tsc clean, build OK, e2e 106/106. Checkpoint commits per block + final "Phase 3: users, roles and dashboards". Phase Four not started.
+
+## 2026-10-30 — Phase Four (catalog, booking, shop orders)
+- 4A: catalog migration; admin CRUD for service/product categories, services (+ stylists, images), packages, products; public /services, /packages, /shop (+ details), featured services on home, sitemap; no catalog data seeded.
+- 4B: booking migration; schedules, availability, booking with stylist-row lock at READ COMMITTED (found and fixed: REPEATABLE READ snapshot let parallel bookings through), state machine, private photos, /book flow, customer/stylist/admin booking pages, booking settings.
+- 4C: shop orders migration; server cart, atomic checkout with conditional stock decrement, order state machine with one-time restock, customer order tracking, admin order management.
+- Fixes found by tests: catalog delete actions turned "forbidden" into a form error (role check now first); test DB wipe now in one transaction; upload deletion cleans both folders; policy message uses Persian digits.
+- Results: unit 207/207, tsc clean, build OK, e2e 162/162. Checkpoint commits per block + final "Phase 4: catalog, booking and orders". Phase Five not started.

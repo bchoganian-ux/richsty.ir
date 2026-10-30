@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-10-30 · Current phase: **Phase Three (users, roles, dashboards) — done, awaiting owner approval**. Next: Phase Four (not started; needs approval).
+Last updated: 2026-10-30 · Current phase: **Phase Four (catalog, booking, shop orders) — done, awaiting owner approval**. Next: Phase Five (not started; needs approval).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -19,7 +19,8 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 - Phase One (foundation) — 2026-10-28.
 - Phase 2A (CMS settings + header/footer menus) — 2026-10-30.
 - Phase 2B (public pages + admin-managed content) — 2026-10-30.
-- Phase Three (users, roles, dashboards, admin 2FA) — 2026-10-30, pending approval.
+- Phase Three (users, roles, dashboards, admin 2FA) — 2026-10-30.
+- Phase Four (catalog, scheduling + booking, shop orders) — 2026-10-30, pending approval.
 
 ## Phase 2A — CMS settings + menus — DONE (2026-10-30)
 | Area | Status | Notes |
@@ -38,7 +39,39 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
-## Phase Three — users, roles, dashboards — DONE (2026-10-30), awaiting owner approval
+## Phase Four — catalog, booking, shop orders — DONE (2026-10-30), awaiting owner approval
+Migrations: `20261030182514_catalog`, `20261030184019_booking`, `20261030190500_shop_orders` (applied to dev + test DB).
+No payment gateway (Phase Five): payment status is only recorded by an admin; no wallet credits; no fees or penalties are charged automatically.
+
+| Area | Status | Notes |
+|---|---|---|
+| Service categories (icon allow-list), services, packages, stylist ↔ service | Implemented + tested | admin CRUD, reorder, images (public uploads), audit `catalog.*`; price integer Rials ≥ 0, duration 5–600 min; package duration explicit or sum; services/packages/products in use are never hard-deleted (deactivate instead) |
+| Product categories, products | Implemented + tested | stock empty = unlimited; not tied to a stylist |
+| Public `/services`, `/services/[slug]`, `/packages`, `/packages/[slug]`, `/shop`, `/shop/[slug]` | Implemented + tested | only active items in active categories; empty states; home "services" section shows real categories (icons) + featured services; sitemap entries |
+| Booking settings `/admin/booking-settings` | Implemented + tested | defaults below; price display Rial/Toman (storage always Rials) |
+| Stylist schedules | Implemented + tested | weekly hours (2 ranges/day) + breaks + time off; stylist edits own (`/stylist/schedule`), admin any (`/admin/schedules`) |
+| Availability | Implemented + tested | duration fits inside hours, no break/time off/other booking overlap, lead time, horizon, step grid; Tehran fixed UTC+03:30, stored UTC |
+| Booking + double-booking prevention | Implemented + tested | transaction at READ COMMITTED; first statement locks the stylist's User row (`FOR UPDATE`), then re-checks the slot and inserts; 10 parallel requests → exactly 1 booking |
+| Booking state machine | Implemented + tested | one transition table (`src/lib/booking/state-machine.ts`), roles + conditions; changes run on the locked booking row; repeats are no-ops; history rows + audit |
+| Booking photos | Implemented + tested | private uploads in `UPLOAD_DIR/private`, served only by `/bookings/photos/[id]` to the customer, the assigned stylist and admins (others: 404); AFTER photo required before final confirmation |
+| Booking UI | Implemented + tested | `/book` (service/package → stylist → day → slot → note + optional photo); customer list/detail/cancel/reschedule request/confirm; stylist list/detail (accept, reject with reason, arrived, after photo, submit, no-show, reschedule answer); admin all bookings with filters, any valid transition with reason, payment status (record only) |
+| Cart + checkout | Implemented + tested | server-side cart per customer; checkout locks the cart rows, snapshots prices, decrements stock with `stock >= qty` (no oversell: 6 parallel buyers of the last item → 1 order); duplicate submit → one order |
+| Order state machine + admin management | Implemented + tested | PENDING_PAYMENT → PAID (admin, manual) → PROCESSING → SHIPPED / READY_FOR_PICKUP → DELIVERED; CANCELLED (customer while unpaid, admin); REFUND_PENDING → REFUNDED; stock returned once when goods were never handed over |
+| Customer orders | Implemented + tested | `/cart`, `/account/orders`, `/account/orders/[id]` (tracking timeline, cancel while unpaid) |
+
+Booking defaults (owner to confirm, editable in `/admin/booking-settings`):
+- stylist approval required: yes · customer final confirmation required: yes · auto-complete after N hours without customer answer: off
+- slot step 15 min · booking horizon 30 days · minimum lead time 2 h (120 min)
+- customer may cancel / request reschedule until 24 h before the start; later = contact the salon (no automatic fee)
+- no-show only by the assigned stylist or an admin, after the start time; "arrived" from 60 min before the start
+- timezone Asia/Tehran (stored UTC) · prices integer Rials, display Rial (Toman option)
+- shop: shipping fee not calculated (0) · orders start as "awaiting payment"
+
+Tests (owner's PC, 2026-10-30): unit **207/207** (138 old + 34 catalog + 23 booking + 12 shop), `tsc --noEmit` clean, `npm run build` OK,
+e2e **162/162** (desktop + mobile; new: `catalog.spec.ts`, `flows-booking.spec.ts`, `flows-shop.spec.ts`, more pages in the layout specs).
+Seed: no services, prices or products (owner enters real ones); booking settings row with the defaults; "خدمات" and "فروشگاه" links added to an untouched header.
+
+## Phase Three — users, roles, dashboards — DONE (2026-10-30)
 | Area | Status | Notes |
 |---|---|---|
 | Migration `20261030174950_users_admin` | Implemented + tested | User: lastLoginAt, mustChangePassword, totpSecretEnc, totpEnabledAt, totpLastStep; tables RecoveryCode, LoginChallenge; applied to dev + test DB (existing accounts unchanged) |
@@ -131,6 +164,10 @@ Migration `20261028203303_init`. MariaDB, utf8mb4. Test DB must be named `*_test
 - Phone numbers can be changed only by an admin (no SMS verification yet).
 - E2E specs clear the login rate-limit table on the test DB between specs (the whole suite logs in from one IP).
 - The 2FA "enabled" state in the admin sidebar banner refreshes on a full page load.
+- Auto-complete of bookings (setting) needs a scheduled job calling `autoCompleteStale()`; no scheduler exists yet, so it is off by default.
+- A reschedule request does not hold the requested time; it is re-checked when the stylist/admin approves it.
+- No notifications yet (SMS/email): stylists and customers see changes when they open their dashboard.
+- Admin date filters use Gregorian date inputs (shown results in Jalali).
 - Team members are public profiles, only optionally linked to stylist accounts (deeper stylist profiles come later).
 - `next start` warns that it does not match `output: standalone` (e2e uses it on purpose; production will use `node .next/standalone/server.js`).
 - Behind a reverse proxy, client IP comes from `X-Forwarded-For`; on hosting it must be set by a trusted proxy only.
@@ -142,13 +179,15 @@ Payment, SMS, AI: not started, no credentials.
 Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main` (Phase One commit `fe207c1`). No remote. `AGENTS.md` is generated by `next dev` and intentionally left uncommitted.
 
 ## Next recommended action
-1. Owner: review Phase Three on localhost (/admin/users, /admin/audit, /admin/security, /account, /stylist). Enabling 2FA on your own admin account is your choice (keep the recovery codes safe).
-2. Back up `.env` (TOTP_ENCRYPTION_KEY) together with the database.
-3. After approval: **Phase Four** (booking: services, stylist schedules, slots, appointments). Not started.
+1. Owner: confirm or change the booking defaults in `/admin/booking-settings`; enter real service categories, services (prices in Rials, durations), packages, products and stock; assign stylists to services; set each stylist's weekly hours.
+2. Try a booking end to end on localhost with a test customer and a stylist account.
+3. After approval: **Phase Five** (payments: gateway, wallet/ledger, settlements, refunds). Not started.
 
 ## Decisions still open
 - Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Eight/Nine.
 - SMS provider (for password reset, OTP, reminders, phone-number change) — needed for self-service password reset.
 - Make admin 2FA mandatory? (currently optional with a banner).
+- Booking defaults (see Phase Four list); late-cancel / no-show fees (none charged now); shipping fee and delivery area for shop orders.
+- Payment gateway choice (Phase Five).
 - Real business texts, legal texts and trust badges (owner).
 - Later: payment gateway, commission rates, cancellation/no-show/refund rules, wallet rules, legal texts, real trust badges.
