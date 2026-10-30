@@ -55,7 +55,9 @@ export type AuditAction =
   | "booking.status_changed"
   | "booking.payment_recorded"
   | "booking.photo_added"
-  | "booking.schedule_updated";
+  | "booking.schedule_updated"
+  | "order.created"
+  | "order.status_changed";
 
 export async function audit(entry: {
   action: AuditAction;

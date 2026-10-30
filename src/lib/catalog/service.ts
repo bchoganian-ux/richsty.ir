@@ -211,4 +211,6 @@ async function assertNoBookings(kind: "service" | "package", id: string) {
   const n = await db.booking.count({ where: kind === "service" ? { serviceId: id } : { packageId: id } });
   if (n > 0) throw new CatalogError("برای این مورد رزرو ثبت شده است؛ به‌جای حذف، آن را غیرفعال کنید.");
 }
-async function assertNoOrders(_productId: string) {}
+async function assertNoOrders(productId: string) {
+  if ((await db.orderItem.count({ where: { productId } })) > 0) throw new CatalogError("این محصول در سفارش‌ها ثبت شده است؛ به‌جای حذف، آن را غیرفعال کنید.");
+}
