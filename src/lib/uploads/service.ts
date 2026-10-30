@@ -1,0 +1,79 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import sharp from "sharp";
+import { db } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { checkImageBytes, isSafeMediaName, MAIN_SIZE, MAX_DIMENSION, MAX_UPLOAD_BYTES, THUMB_SIZE, UploadError } from "./validate";
+
+/** Public images live in <UPLOAD_DIR>/public (outside the web root, served by /media/[file]). */
+export function publicUploadDir() {
+  return path.resolve(process.env.UPLOAD_DIR || "uploads", "public");
+}
+
+/** Decode, check dimensions, re-encode to WebP (drops EXIF/metadata) and make a thumbnail. */
+export async function processImage(buf: Buffer) {
+  const kind = checkImageBytes(buf);
+  let meta: sharp.Metadata;
+  try {
+    meta = await sharp(buf, { limitInputPixels: MAX_DIMENSION * MAX_DIMENSION, failOn: "error" }).metadata();
+  } catch {
+    throw new UploadError("تصویر خراب است یا قابل خواندن نیست.");
+  }
+  if (meta.format !== kind) throw new UploadError("نوع واقعی فایل با تصویر مطابقت ندارد.");
+  if (!meta.width || !meta.height || meta.width > MAX_DIMENSION || meta.height > MAX_DIMENSION)
+    throw new UploadError(`ابعاد تصویر باید حداکثر ${MAX_DIMENSION} پیکسل باشد.`);
+  if ((meta.pages ?? 1) > 1) throw new UploadError("تصویر متحرک مجاز نیست.");
+  const encode = (size: number) =>
+    sharp(buf, { failOn: "error" }).rotate().resize({ width: size, height: size, fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
+  const [main, thumb] = await Promise.all([encode(MAIN_SIZE), encode(THUMB_SIZE)]);
+  return { main: main.data, thumb: thumb.data, width: main.info.width, height: main.info.height };
+}
+
+/** Validates and stores an admin-uploaded public image. Callers must have checked the role. */
+export async function saveImageUpload(file: File, alt: string, actor: { id: string; ip?: string | null }) {
+  if (file.size > MAX_UPLOAD_BYTES) throw new UploadError("حجم تصویر باید حداکثر ۵ مگابایت باشد."); // before reading it
+  const img = await processImage(Buffer.from(await file.arrayBuffer()));
+  const name = randomBytes(16).toString("hex");
+  const mainName = `${name}.webp`;
+  const thumbName = `${name}-thumb.webp`;
+  const dir = publicUploadDir();
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, mainName), img.main, { flag: "wx" });
+  await writeFile(path.join(dir, thumbName), img.thumb, { flag: "wx" });
+  const upload = await db.upload.create({
+    data: { path: mainName, thumbPath: thumbName, mime: "image/webp", width: img.width, height: img.height, bytes: img.main.length, alt, visibility: "PUBLIC", uploadedById: actor.id },
+  });
+  await audit({ action: "upload.created", actorId: actor.id, targetType: "Upload", targetId: upload.id, ip: actor.ip, meta: { bytes: upload.bytes, width: upload.width, height: upload.height } });
+  return upload;
+}
+
+/** Removes an upload that nothing references any more (row + files). */
+export async function deleteUploadIfUnused(id: string | null | undefined, actor: { id: string; ip?: string | null }) {
+  if (!id) return;
+  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true } } } });
+  if (!u || u._count.teamMembers > 0 || u._count.badges > 0) return;
+  await db.upload.delete({ where: { id } });
+  for (const f of [u.path, u.thumbPath]) if (f && isSafeMediaName(f)) await rm(path.join(publicUploadDir(), f), { force: true });
+  await audit({ action: "upload.deleted", actorId: actor.id, targetType: "Upload", targetId: id, ip: actor.ip });
+}
+
+/** File bytes for a PUBLIC upload, or null (unknown name, private, missing, or unsafe path). */
+export async function readPublicMedia(name: string): Promise<Buffer | null> {
+  if (!isSafeMediaName(name)) return null;
+  const row = await db.upload.findFirst({ where: { OR: [{ path: name }, { thumbPath: name }], visibility: "PUBLIC" }, select: { id: true } });
+  if (!row) return null;
+  const dir = publicUploadDir();
+  const full = path.resolve(dir, name);
+  if (path.dirname(full) !== dir) return null;
+  try {
+    return await readFile(full);
+  } catch {
+    return null;
+  }
+}
+
+export function mediaUrl(name: string | null | undefined) {
+  return name ? `/media/${name}` : null;
+}

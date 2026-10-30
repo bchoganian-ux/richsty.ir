@@ -13,7 +13,26 @@ export type AuditAction =
   | "cms.menu_created"
   | "cms.menu_updated"
   | "cms.menu_deleted"
-  | "cms.menu_reordered";
+  | "cms.menu_reordered"
+  | "cms.page_created"
+  | "cms.page_updated"
+  | "cms.page_deleted"
+  | "cms.home_section_created"
+  | "cms.home_section_updated"
+  | "cms.home_section_deleted"
+  | "cms.home_section_reordered"
+  | "cms.team_created"
+  | "cms.team_updated"
+  | "cms.team_deleted"
+  | "cms.team_reordered"
+  | "cms.badge_created"
+  | "cms.badge_updated"
+  | "cms.badge_deleted"
+  | "cms.badge_reordered"
+  | "upload.created"
+  | "upload.deleted"
+  | "contact.message_received"
+  | "contact.message_handled";
 
 export async function audit(entry: {
   action: AuditAction;

@@ -11,8 +11,8 @@ src/generated/
 .env
 .env.*
 !.env.example
-uploads/
-storage/
+/uploads/
+/storage/
 *.log
 .DS_Store
 Thumbs.db
