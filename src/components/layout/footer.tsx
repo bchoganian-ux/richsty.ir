@@ -1,12 +1,14 @@
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { getMenu, getSiteSettings } from "@/lib/cms/queries";
+import { getLegalLinks, getPublishedBadges } from "@/lib/cms/content-queries";
+import Link from "next/link";
 import { WEEKDAYS } from "@/lib/cms/schema";
 import { toPersianDigits } from "@/lib/format";
 import { Logo } from "./logo";
 import { MenuLink } from "./menu-link";
 
 export async function Footer() {
-  const [s, links] = await Promise.all([getSiteSettings(), getMenu("FOOTER")]);
+  const [s, links, legal, badges] = await Promise.all([getSiteSettings(), getMenu("FOOTER"), getLegalLinks(), getPublishedBadges()]);
   const year = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).format(new Date());
   return (
     <footer className="mt-24 border-t border-border bg-surface" data-testid="site-footer">
@@ -91,7 +93,40 @@ export async function Footer() {
               </ul>
             </nav>
           )}
-          <div aria-label="نمادهای اعتماد">{/* Real trust badges only, managed by the admin (Phase 2B). */}</div>
+          {legal.length > 0 && (
+            <nav aria-label="قوانین و مقررات" data-testid="footer-legal">
+              <h2 className="mb-3 font-bold">قوانین و مقررات</h2>
+              <ul className="space-y-2">
+                {legal.map((p) => (
+                  <li key={p.slug}>
+                    <Link href={`/p/${p.slug}`} className="text-muted hover:text-text">
+                      {p.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          {/* Only real badges the admin has uploaded and published. */}
+          {badges.length > 0 && (
+            <ul className="flex flex-wrap gap-3" aria-label="نمادهای اعتماد" data-testid="footer-badges">
+              {badges.map((b) => {
+                // eslint-disable-next-line @next/next/no-img-element -- our own resized WebP from /media
+                const img = <img src={b.imageUrl} alt={b.alt} title={b.title} loading="lazy" className="h-20 w-20 rounded-lg border border-border bg-surface object-contain p-1" />;
+                return (
+                  <li key={b.id}>
+                    {b.linkUrl ? (
+                      <a href={b.linkUrl} target="_blank" rel="noopener noreferrer">
+                        {img}
+                      </a>
+                    ) : (
+                      img
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       </div>
       <div className="border-t border-border py-4 text-center text-xs text-muted">
