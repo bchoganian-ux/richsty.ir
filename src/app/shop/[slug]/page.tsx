@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getPriceUnit, getPublicProduct } from "@/lib/catalog/queries";
+import { markdownToText } from "@/lib/cms/markdown";
+import { toPersianDigits } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
+import { PageShell } from "@/components/content/page-shell";
+import { RichText } from "@/components/content/rich-text";
+import { Gallery, Price } from "@/components/catalog/catalog-ui";
+import { Card } from "@/components/ui/card";
+
+const valid = (slug: string) => /^[a-z0-9-]{2,80}$/.test(slug);
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const p = valid(slug) ? await getPublicProduct(slug) : null;
+  if (!p) return {};
+  return pageMetadata({ title: p.name, description: p.description ? markdownToText(p.description) : null, path: `/shop/${p.slug}` });
+}
+
+export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const [p, unit] = await Promise.all([valid(slug) ? getPublicProduct(slug) : null, getPriceUnit()]);
+  if (!p) notFound();
+  return (
+    <PageShell title={p.name} lead={p.category?.name}>
+      <div className="space-y-8">
+        <Card className="flex flex-wrap items-center justify-between gap-4" data-testid="product-buy">
+          <div className="space-y-1">
+            <Price rials={p.priceRials} unit={unit} className="text-2xl font-black" />
+            <p className="text-sm text-muted">
+              {p.stock === null ? "موجود" : p.stock > 0 ? `موجودی: ${toPersianDigits(String(p.stock))}` : "ناموجود"}
+            </p>
+          </div>
+        </Card>
+        <Gallery images={p.images} />
+        {p.description && <RichText source={p.description} />}
+      </div>
+    </PageShell>
+  );
+}

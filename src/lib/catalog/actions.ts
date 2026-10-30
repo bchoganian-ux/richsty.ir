@@ -60,8 +60,8 @@ async function save<T>(fd: FormData, read: (fd: FormData) => unknown, schema: Sc
   return ok(msg);
 }
 
-async function withId<T>(fd: FormData, run: (id: string, who: { id: string; ip: string | null }) => Promise<T>) {
-  const who = await actor();
+async function withId<T>(fd: FormData, run: (id: string, who: { id: string; ip: string | null }) => Promise<T>, who?: { id: string; ip: string | null }) {
+  who ??= await actor();
   const id = idSchema.safeParse(fd.get("id"));
   if (!id.success) return null;
   return run(id.data, who);
@@ -106,8 +106,9 @@ export async function updateServiceAction(_p: FormState, fd: FormData) {
   return save(fd, serviceFromForm, serviceSchema, (d, w) => svc.updateService(id.data, d, w), "خدمت ذخیره شد.");
 }
 export async function deleteServiceAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const who = await actor(); // role check first: a forbidden call throws, never becomes a form error
   try {
-    await withId(fd, (id, w) => svc.deleteService(id, w));
+    await withId(fd, (id, w) => svc.deleteService(id, w), who);
   } catch (e) {
     return failure(e);
   }
@@ -121,8 +122,9 @@ export async function moveServiceAction(fd: FormData): Promise<void> {
 }
 export async function setServiceStylistsAction(_p: FormState, fd: FormData): Promise<FormState> {
   const ids = [...new Set(fd.getAll("stylistIds").filter((v): v is string => typeof v === "string" && v.length > 0 && v.length <= 40))];
+  const who = await actor(); // role check first: a forbidden call throws, never becomes a form error
   try {
-    await withId(fd, (id, w) => svc.setServiceStylists(id, ids, w));
+    await withId(fd, (id, w) => svc.setServiceStylists(id, ids, w), who);
   } catch (e) {
     return failure(e);
   }
@@ -150,8 +152,9 @@ export async function updatePackageAction(_p: FormState, fd: FormData) {
   return save(fd, packageFromForm, packageSchema, (d, w) => svc.updatePackage(id.data, d, w), "پکیج ذخیره شد.");
 }
 export async function deletePackageAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const who = await actor(); // role check first: a forbidden call throws, never becomes a form error
   try {
-    await withId(fd, (id, w) => svc.deletePackage(id, w));
+    await withId(fd, (id, w) => svc.deletePackage(id, w), who);
   } catch (e) {
     return failure(e);
   }
@@ -203,8 +206,9 @@ export async function updateProductAction(_p: FormState, fd: FormData) {
   return save(fd, productFromForm, productSchema, (d, w) => svc.updateProduct(id.data, d, w), "محصول ذخیره شد.");
 }
 export async function deleteProductAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const who = await actor(); // role check first: a forbidden call throws, never becomes a form error
   try {
-    await withId(fd, (id, w) => svc.deleteProduct(id, w));
+    await withId(fd, (id, w) => svc.deleteProduct(id, w), who);
   } catch (e) {
     return failure(e);
   }

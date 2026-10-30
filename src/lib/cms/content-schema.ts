@@ -15,7 +15,7 @@ export type HomeSectionTypeName = (typeof HOME_SECTION_TYPES)[number];
 export const HOME_SECTION_LABELS: Record<HomeSectionTypeName, string> = {
   HERO: "بخش اصلی (بالای صفحه)",
   INTRO: "معرفی",
-  SERVICES_PLACEHOLDER: "خدمات (به‌زودی)",
+  SERVICES_PLACEHOLDER: "خدمات (دسته‌ها و خدمات ویژه)",
   TEAM: "تیم ما",
   CTA: "دعوت به اقدام",
   CONTACT: "اطلاعات تماس",

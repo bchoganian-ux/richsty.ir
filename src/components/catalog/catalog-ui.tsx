@@ -1,0 +1,65 @@
+import Link from "next/link";
+import { Clock, ImageIcon } from "lucide-react";
+import type { PublicImage } from "@/lib/catalog/queries";
+import { formatDuration, formatMoney, type PriceUnitName } from "@/lib/money";
+import { Card } from "@/components/ui/card";
+
+export function Price({ rials, unit, className }: { rials: string; unit: PriceUnitName; className?: string }) {
+  return (
+    <span className={className} data-testid="price">
+      {formatMoney(rials, unit)}
+    </span>
+  );
+}
+
+export function Duration({ min }: { min: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-sm text-muted">
+      <Clock className="h-4 w-4" aria-hidden />
+      {formatDuration(min)}
+    </span>
+  );
+}
+
+/** Card linking to a service, package or product. */
+export function CatalogCard({ href, title, image, children, headingLevel = "h3", testId = "catalog-card" }: { href: string; title: string; image?: PublicImage; children?: React.ReactNode; headingLevel?: "h2" | "h3"; testId?: string }) {
+  const H = headingLevel;
+  return (
+    <Link href={href} className="group block" data-testid={testId}>
+      <Card className="flex h-full flex-col gap-3 p-4 transition-colors group-hover:border-accent">
+        <div className="aspect-[4/3] overflow-hidden rounded-xl bg-surface-2">
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- our own resized WebP
+            <img src={image.thumbUrl} alt={image.alt} width={400} height={300} loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full items-center justify-center text-muted">
+              <ImageIcon className="h-8 w-8" aria-hidden />
+            </div>
+          )}
+        </div>
+        <H className="font-bold">{title}</H>
+        {children}
+      </Card>
+    </Link>
+  );
+}
+
+export function Gallery({ images }: { images: PublicImage[] }) {
+  if (images.length === 0) return null;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2" data-testid="gallery">
+      {images.map((img, i) => (
+        // eslint-disable-next-line @next/next/no-img-element -- our own resized WebP
+        <img key={img.id} src={img.url} alt={img.alt} width={img.width} height={img.height} loading={i === 0 ? "eager" : "lazy"} className={i === 0 ? "w-full rounded-2xl object-cover sm:col-span-2" : "w-full rounded-2xl object-cover"} />
+      ))}
+    </div>
+  );
+}
+
+export function EmptyCatalog({ text }: { text: string }) {
+  return (
+    <Card className="text-center text-muted" data-testid="catalog-empty">
+      {text}
+    </Card>
+  );
+}
