@@ -52,8 +52,8 @@ export async function saveImageUpload(file: File, alt: string, actor: { id: stri
 /** Removes an upload that nothing references any more (row + files). */
 export async function deleteUploadIfUnused(id: string | null | undefined, actor: { id: string; ip?: string | null }) {
   if (!id) return;
-  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true } } } });
-  if (!u || u._count.teamMembers > 0 || u._count.badges > 0) return;
+  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true, catalogImages: true } } } });
+  if (!u || u._count.teamMembers > 0 || u._count.badges > 0 || u._count.catalogImages > 0) return;
   await db.upload.delete({ where: { id } });
   for (const f of [u.path, u.thumbPath]) if (f && isSafeMediaName(f)) await rm(path.join(publicUploadDir(), f), { force: true });
   await audit({ action: "upload.deleted", actorId: actor.id, targetType: "Upload", targetId: id, ip: actor.ip });

@@ -42,7 +42,15 @@ export type AuditAction =
   | "upload.created"
   | "upload.deleted"
   | "contact.message_received"
-  | "contact.message_handled";
+  | "contact.message_handled"
+  | "catalog.created"
+  | "catalog.updated"
+  | "catalog.deleted"
+  | "catalog.reordered"
+  | "catalog.image_added"
+  | "catalog.image_removed"
+  | "catalog.stylists_changed"
+  | "booking.settings_updated";
 
 export async function audit(entry: {
   action: AuditAction;

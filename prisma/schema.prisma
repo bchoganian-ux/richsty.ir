@@ -45,6 +45,7 @@ model User {
   teamMember     TeamMember?          @relation("TeamMemberUser")
   messagesDone   ContactMessage[]     @relation("MessageHandler")
   recoveryCodes  RecoveryCode[]
+  stylistServices StylistService[]
   loginChallenges LoginChallenge[]
 
   @@index([role, status])
@@ -209,8 +210,9 @@ model Upload {
   uploadedBy   User?            @relation("Uploader", fields: [uploadedById], references: [id], onDelete: SetNull)
   createdAt    DateTime         @default(now())
 
-  teamMembers TeamMember[]
-  badges      TrustBadge[]
+  teamMembers   TeamMember[]
+  badges        TrustBadge[]
+  catalogImages CatalogImage[]
 }
 
 model TeamMember {
@@ -285,4 +287,152 @@ model LoginChallenge {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// ---- Phase 4A: catalog (services, packages, shop products) ----
+
+enum PriceUnit {
+  RIAL
+  TOMAN
+}
+
+/** Singleton (id "booking"): booking rules and price display. Defaults are documented in PROJECT_STATUS.md. */
+model BookingSetting {
+  id                        String    @id @default("booking") @db.VarChar(16)
+  stylistApprovalRequired   Boolean   @default(true)
+  customerConfirmRequired   Boolean   @default(true)
+  autoCompleteAfterHours    Int? // null = off
+  slotStepMin               Int       @default(15)
+  horizonDays               Int       @default(30)
+  minLeadMinutes            Int       @default(120)
+  customerChangeCutoffHours Int       @default(24)
+  priceDisplayUnit          PriceUnit @default(RIAL)
+  updatedAt                 DateTime  @updatedAt
+}
+
+model ServiceCategory {
+  id          String    @id @default(cuid())
+  name        String    @db.VarChar(100)
+  description String?   @db.VarChar(500)
+  icon        String    @default("scissors") @db.VarChar(32) // name from the allow-list in src/lib/catalog/icons.tsx
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  services    Service[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Service {
+  id          String           @id @default(cuid())
+  categoryId  String?
+  category    ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  name        String           @db.VarChar(120)
+  slug        String           @unique @db.VarChar(80)
+  description String?          @db.Text
+  priceRials  BigInt
+  durationMin Int
+  isActive    Boolean          @default(true)
+  isBookable  Boolean          @default(true)
+  isFeatured  Boolean          @default(false)
+  sortOrder   Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  images      CatalogImage[]
+  packages    PackageService[]
+  stylists    StylistService[]
+
+  @@index([isActive, sortOrder])
+  @@index([categoryId])
+}
+
+model Package {
+  id          String           @id @default(cuid())
+  name        String           @db.VarChar(120)
+  slug        String           @unique @db.VarChar(80)
+  description String?          @db.Text
+  priceRials  BigInt
+  durationMin Int? // null = sum of included services
+  isActive    Boolean          @default(true)
+  isBookable  Boolean          @default(true)
+  sortOrder   Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  services    PackageService[]
+  images      CatalogImage[]
+
+  @@index([isActive, sortOrder])
+}
+
+model PackageService {
+  packageId String
+  serviceId String
+  package   Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@id([packageId, serviceId])
+  @@index([serviceId])
+}
+
+/** Which stylist offers which service. */
+model StylistService {
+  stylistId String
+  serviceId String
+  stylist   User    @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([stylistId, serviceId])
+  @@index([serviceId])
+}
+
+model ProductCategory {
+  id          String    @id @default(cuid())
+  name        String    @db.VarChar(100)
+  description String?   @db.VarChar(500)
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Product {
+  id          String           @id @default(cuid())
+  categoryId  String?
+  category    ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  name        String           @db.VarChar(120)
+  slug        String           @unique @db.VarChar(80)
+  description String?          @db.Text
+  priceRials  BigInt
+  stock       Int? // null = unlimited
+  isActive    Boolean          @default(true)
+  sortOrder   Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  images      CatalogImage[]
+
+  @@index([isActive, sortOrder])
+  @@index([categoryId])
+}
+
+/** Public image attached to exactly one service, package or product. */
+model CatalogImage {
+  id        String   @id @default(cuid())
+  uploadId  String
+  upload    Upload   @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+  serviceId String?
+  packageId String?
+  productId String?
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  package   Package? @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([serviceId])
+  @@index([packageId])
+  @@index([productId])
 }
