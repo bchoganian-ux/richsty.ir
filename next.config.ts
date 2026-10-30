@@ -29,8 +29,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["@node-rs/argon2"],
-  experimental: { serverActions: { bodySizeLimit: "1mb" } },
+  serverExternalPackages: ["@node-rs/argon2", "sharp"],
+  // Admin image uploads go through server actions (images are capped at 5 MB in src/lib/uploads).
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

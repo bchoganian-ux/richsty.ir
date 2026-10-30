@@ -35,6 +35,10 @@ model User {
   resetTokens    PasswordResetToken[]
   auditLogsActed AuditLog[]           @relation("AuditActor")
   settingsEdited SiteSetting[]        @relation("SettingsEditor")
+  pagesEdited    Page[]               @relation("PageEditor")
+  uploads        Upload[]             @relation("Uploader")
+  teamMember     TeamMember?          @relation("TeamMemberUser")
+  messagesDone   ContactMessage[]     @relation("MessageHandler")
 
   @@index([role, status])
 }
@@ -123,4 +127,126 @@ model MenuItem {
   updatedAt    DateTime     @updatedAt
 
   @@index([location, isActive, sortOrder])
+}
+
+// ---- Phase 2B: public pages + admin-managed content ----
+
+enum PageKind {
+  ABOUT // fixed slug "about", served at /about
+  CONTACT // fixed slug "contact", served at /contact
+  LEGAL // /p/[slug], listed in the footer when published
+  CUSTOM // /p/[slug]
+}
+
+enum HomeSectionType {
+  HERO
+  INTRO
+  SERVICES_PLACEHOLDER
+  TEAM
+  CTA
+  CONTACT
+}
+
+enum UploadVisibility {
+  PUBLIC
+  PRIVATE // reserved for order photos (later phases); never served by /media
+}
+
+model Page {
+  id             String   @id @default(cuid())
+  slug           String   @unique @db.VarChar(80)
+  title          String   @db.VarChar(120)
+  body           String   @db.Text // limited Markdown subset, rendered with escaping (no raw HTML)
+  kind           PageKind @default(CUSTOM)
+  isPublished    Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  seoTitle       String?  @db.VarChar(70)
+  seoDescription String?  @db.VarChar(170)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  updatedById    String?
+  updatedBy      User?    @relation("PageEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([kind, isPublished, sortOrder])
+}
+
+model HomeSection {
+  id        String          @id @default(cuid())
+  type      HomeSectionType
+  title     String          @db.VarChar(120)
+  subtitle  String?         @db.VarChar(200)
+  body      String?         @db.Text
+  ctaLabel  String?         @db.VarChar(40)
+  ctaHref   String?         @db.VarChar(500)
+  isActive  Boolean         @default(true)
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model Upload {
+  id           String           @id @default(cuid())
+  path         String           @unique @db.VarChar(100) // generated file name (never user input)
+  thumbPath    String?          @unique @db.VarChar(100)
+  mime         String           @db.VarChar(32)
+  width        Int
+  height       Int
+  bytes        Int
+  alt          String           @db.VarChar(150)
+  visibility   UploadVisibility @default(PUBLIC)
+  uploadedById String?
+  uploadedBy   User?            @relation("Uploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime         @default(now())
+
+  teamMembers TeamMember[]
+  badges      TrustBadge[]
+}
+
+model TeamMember {
+  id          String   @id @default(cuid())
+  displayName String   @db.VarChar(100)
+  title       String?  @db.VarChar(100)
+  bio         String?  @db.Text
+  specialties Json // string[]
+  photoId     String?
+  photo       Upload?  @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  userId      String?  @unique // optional link to a STYLIST account (never exposed publicly)
+  user        User?    @relation("TeamMemberUser", fields: [userId], references: [id], onDelete: SetNull)
+  isPublished Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, sortOrder])
+}
+
+model TrustBadge {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(100)
+  imageId     String
+  image       Upload   @relation(fields: [imageId], references: [id], onDelete: Restrict)
+  linkUrl     String?  @db.VarChar(500) // https only
+  isPublished Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, sortOrder])
+}
+
+model ContactMessage {
+  id          String    @id @default(cuid())
+  name        String    @db.VarChar(100)
+  phone       String    @db.VarChar(11)
+  message     String    @db.Text
+  ipHash      String?   @db.VarChar(64) // salted SHA-256, only when IP_HASH_SALT is set
+  handled     Boolean   @default(false)
+  handledAt   DateTime?
+  handledById String?
+  handledBy   User?     @relation("MessageHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+
+  @@index([handled, createdAt])
 }
