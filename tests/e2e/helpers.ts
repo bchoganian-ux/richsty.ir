@@ -1,3 +1,6 @@
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { PrismaClient } from "../../src/generated/prisma/client";
+import { testDatabaseUrl } from "../support/test-db";
 import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 
 export async function login(page: Page, phone: string, password: string, next?: string) {
@@ -18,4 +21,16 @@ export async function loggedInPage(browser: Browser, user: { phone: string; pass
 
 export async function horizontalOverflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+}
+
+/** Direct access to the e2e test database (for checks and for resetting rate limits between specs). */
+export function testDb() {
+  return new PrismaClient({ adapter: new PrismaMariaDb(testDatabaseUrl().replace(/^mysql:\/\//, "mariadb://")) });
+}
+
+/** The whole suite logs in from one IP; clear the login rate-limit counters so later specs are not throttled. */
+export async function clearRateLimits() {
+  const db = testDb();
+  await db.rateLimit.deleteMany({});
+  await db.$disconnect();
 }

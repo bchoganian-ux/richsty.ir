@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
 import { confirmTwoFactorAction, disableTwoFactorAction } from "@/lib/users/actions";
 import type { FormState } from "@/lib/form";
 import { ActionForm } from "@/components/ui/action-form";
@@ -17,9 +16,10 @@ export function ConfirmTwoFactorForm({ qrDataUrl, secret }: { qrDataUrl: string;
       <div className="space-y-4">
         <FormAlerts state={state} />
         <OneTimeSecret label="کدهای بازیابی (هر کد فقط یک بار کار می‌کند)" values={state.secrets} testId="recovery-codes" />
-        <Link href="/admin/security" className="text-sm text-accent-text underline underline-offset-4">
+        {/* Full page load (not <Link>) so the admin layout re-renders and drops the "enable 2FA" banner. */}
+        <a href="/admin/security" className="text-sm text-accent-text underline underline-offset-4">
           ذخیره کردم، ادامه
-        </Link>
+        </a>
       </div>
     );
   return (

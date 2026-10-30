@@ -8,6 +8,10 @@ import { testDatabaseUrl } from "../support/test-db";
 export const ADMIN = { phone: "09129990000", password: "e2e-admin-password" };
 export const STYLIST = { phone: "09129990001", password: "e2e-stylist-password" };
 export const CUSTOMER = { phone: "09129990002", password: "e2e-customer-password" };
+/** Second admin used only by the 2FA test (so the main admin keeps a password-only login). */
+export const ADMIN_2FA = { phone: "09129990003", password: "e2e-admin2-password" };
+/** Customer that the admin deactivates in the users test. */
+export const VICTIM = { phone: "09129990004", password: "e2e-victim-password" };
 /** Uploads written by the e2e server (git-ignored, wiped on every run). */
 export const E2E_UPLOAD_DIR = "uploads/e2e";
 
@@ -25,6 +29,8 @@ export default async function setup() {
   await db.user.create({ data: { name: "مدیر تست", phone: ADMIN.phone, passwordHash: await hash(ADMIN.password, opts), role: "SUPER_ADMIN" } });
   await db.user.create({ data: { name: "آرایشگر تست", phone: STYLIST.phone, passwordHash: await hash(STYLIST.password, opts), role: "STYLIST" } });
   await db.user.create({ data: { name: "مشتری تست", phone: CUSTOMER.phone, passwordHash: await hash(CUSTOMER.password, opts), role: "CUSTOMER" } });
+  await db.user.create({ data: { name: "مدیر دوم", phone: ADMIN_2FA.phone, passwordHash: await hash(ADMIN_2FA.password, opts), role: "SUPER_ADMIN" } });
+  await db.user.create({ data: { name: "مشتری غیرفعال‌شونده", phone: VICTIM.phone, passwordHash: await hash(VICTIM.password, opts), role: "CUSTOMER" } });
   await db.siteSetting.create({ data: { id: "site", businessName: "ریچ استایل", tagline: "سالن تخصصی آرایش و پیرایش", workingHours: [], socialLinks: [] } });
   await db.menuItem.create({ data: { location: "HEADER", label: "خانه", href: "/", sortOrder: 0 } });
   await db.page.createMany({
