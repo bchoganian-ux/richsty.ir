@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { Prisma } from "@/generated/prisma/client";
-import { checkOrderTransition, type OrderStatusName } from "./order-state";
+import { checkOrderTransition, type OrderParty, type OrderStatusName } from "./order-state";
 
 export class ShopError extends Error {}
 
@@ -107,7 +107,7 @@ export async function checkout(input: CheckoutInput, actor: Actor) {
 
 // ---- Orders ----
 
-const partyFor = (o: { customerId: string }, a: Actor) => (a.role === "SUPER_ADMIN" ? "ADMIN" : a.role === "CUSTOMER" && o.customerId === a.id ? "CUSTOMER" : null);
+const partyFor = (o: { customerId: string }, a: Actor): OrderParty | null => (a.role === "SUPER_ADMIN" ? "ADMIN" : a.role === "CUSTOMER" && o.customerId === a.id ? "CUSTOMER" : null);
 
 /** Order with items and history, only for its customer or an admin (null otherwise). */
 export async function getOrderForViewer(id: string, a: Actor) {

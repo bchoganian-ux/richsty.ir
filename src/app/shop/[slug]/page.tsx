@@ -8,6 +8,9 @@ import { PageShell } from "@/components/content/page-shell";
 import { RichText } from "@/components/content/rich-text";
 import { Gallery, Price } from "@/components/catalog/catalog-ui";
 import { Card } from "@/components/ui/card";
+import { ButtonLink } from "@/components/ui/button";
+import { AddToCartForm } from "@/components/shop/shop-forms";
+import { getCurrentUser } from "@/lib/auth/current-user";
 
 const valid = (slug: string) => /^[a-z0-9-]{2,80}$/.test(slug);
 
@@ -20,8 +23,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [p, unit] = await Promise.all([valid(slug) ? getPublicProduct(slug) : null, getPriceUnit()]);
+  const [p, unit, user] = await Promise.all([valid(slug) ? getPublicProduct(slug) : null, getPriceUnit(), getCurrentUser()]);
   if (!p) notFound();
+  const inStock = p.stock === null || p.stock > 0;
   return (
     <PageShell title={p.name} lead={p.category?.name}>
       <div className="space-y-8">
@@ -32,6 +36,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               {p.stock === null ? "موجود" : p.stock > 0 ? `موجودی: ${toPersianDigits(String(p.stock))}` : "ناموجود"}
             </p>
           </div>
+          {inStock &&
+            (user?.role === "CUSTOMER" ? (
+              <AddToCartForm productId={p.id} max={Math.min(20, p.stock ?? 20)} />
+            ) : !user ? (
+              <ButtonLink href={`/login?next=${encodeURIComponent(`/shop/${p.slug}`)}`} variant="secondary">
+                برای خرید وارد شوید
+              </ButtonLink>
+            ) : null)}
         </Card>
         <Gallery images={p.images} />
         {p.description && <RichText source={p.description} />}

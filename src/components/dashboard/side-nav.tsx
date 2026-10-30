@@ -57,6 +57,8 @@ const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
     { href: "/account", label: "نمای کلی", icon: LayoutDashboard },
     { href: "/book", label: "رزرو نوبت", icon: CalendarCheck },
     { href: "/account/bookings", label: "نوبت‌های من", icon: CalendarClock },
+    { href: "/cart", label: "سبد خرید", icon: ShoppingBag },
+    { href: "/account/orders", label: "سفارش‌های من", icon: Store },
     { href: "/account/profile", label: "پروفایل", icon: UserRound },
     { href: "/account/security", label: "امنیت", icon: ShieldCheck },
   ],

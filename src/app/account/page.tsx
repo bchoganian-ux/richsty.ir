@@ -14,13 +14,16 @@ export const metadata: Metadata = { title: "داشبورد مشتری", robots: 
 export default async function AccountPage() {
   const { user, forbidden } = await requireRolePage(["CUSTOMER"], "/account");
   if (forbidden) return <Forbidden />;
-  const open = await db.booking.count({ where: { customerId: user.id, status: { notIn: FINAL_STATUSES } } });
+  const [open, orders] = await Promise.all([
+    db.booking.count({ where: { customerId: user.id, status: { notIn: FINAL_STATUSES } } }),
+    db.order.count({ where: { customerId: user.id, status: { notIn: ["DELIVERED", "CANCELLED", "REFUNDED"] } } }),
+  ]);
   return (
     <>
       <AdminPageHeader title="داشبورد مشتری" description={`خوش آمدید، ${user.name}`} />
       <div className="grid gap-4 md:grid-cols-2">
         <LinkCard href="/account/bookings" icon={CalendarCheck} title="نوبت‌های من" text={open ? `${toPersianDigits(String(open))} نوبت باز` : "نوبت بازی ندارید. از «رزرو نوبت» وقت بگیرید."} testId="overview-bookings" />
-        <EmptyState icon={ShoppingBag} title="سفارش‌های من" text="سفارش‌های فروشگاه اینجا نمایش داده می‌شود." phase="فازهای بعدی (فروشگاه)" />
+        <LinkCard href="/account/orders" icon={ShoppingBag} title="سفارش‌های من" text={orders ? `${toPersianDigits(String(orders))} سفارش در جریان` : "سفارش در جریانی ندارید."} testId="overview-orders" />
         <EmptyState icon={Wallet} title="کیف پول" text="موجودی و تراکنش‌های کیف پول اینجا نمایش داده می‌شود." phase="فازهای بعدی (کیف پول و پرداخت)" />
         <EmptyState icon={LifeBuoy} title="تیکت‌های پشتیبانی" text="درخواست‌های پشتیبانی و پاسخ‌ها اینجا نمایش داده می‌شود." phase="فازهای بعدی (پشتیبانی)" />
       </div>
