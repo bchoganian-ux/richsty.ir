@@ -55,11 +55,15 @@ const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
   ],
   customer: [
     { href: "/account", label: "نمای کلی", icon: LayoutDashboard },
+    { href: "/book", label: "رزرو نوبت", icon: CalendarCheck },
+    { href: "/account/bookings", label: "نوبت‌های من", icon: CalendarClock },
     { href: "/account/profile", label: "پروفایل", icon: UserRound },
     { href: "/account/security", label: "امنیت", icon: ShieldCheck },
   ],
   stylist: [
     { href: "/stylist", label: "نمای کلی", icon: LayoutDashboard },
+    { href: "/stylist/bookings", label: "نوبت‌های من", icon: CalendarCheck },
+    { href: "/stylist/schedule", label: "برنامه کاری", icon: CalendarClock },
     { href: "/stylist/profile", label: "پروفایل", icon: UserRound },
     { href: "/stylist/security", label: "امنیت", icon: ShieldCheck },
   ],

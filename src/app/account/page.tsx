@@ -4,17 +4,22 @@ import { requireRolePage } from "@/lib/auth/guard";
 import { Forbidden } from "@/components/forbidden";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { LinkCard } from "@/components/dashboard/link-card";
+import { db } from "@/lib/db";
+import { FINAL_STATUSES } from "@/lib/booking/state-machine";
+import { toPersianDigits } from "@/lib/format";
 
 export const metadata: Metadata = { title: "داشبورد مشتری", robots: { index: false } };
 
 export default async function AccountPage() {
   const { user, forbidden } = await requireRolePage(["CUSTOMER"], "/account");
   if (forbidden) return <Forbidden />;
+  const open = await db.booking.count({ where: { customerId: user.id, status: { notIn: FINAL_STATUSES } } });
   return (
     <>
       <AdminPageHeader title="داشبورد مشتری" description={`خوش آمدید، ${user.name}`} />
       <div className="grid gap-4 md:grid-cols-2">
-        <EmptyState icon={CalendarCheck} title="نوبت‌های من" text="رزرو آنلاین نوبت و فهرست نوبت‌های شما اینجا نمایش داده می‌شود." phase="فاز چهار (رزرو نوبت)" />
+        <LinkCard href="/account/bookings" icon={CalendarCheck} title="نوبت‌های من" text={open ? `${toPersianDigits(String(open))} نوبت باز` : "نوبت بازی ندارید. از «رزرو نوبت» وقت بگیرید."} testId="overview-bookings" />
         <EmptyState icon={ShoppingBag} title="سفارش‌های من" text="سفارش‌های فروشگاه اینجا نمایش داده می‌شود." phase="فازهای بعدی (فروشگاه)" />
         <EmptyState icon={Wallet} title="کیف پول" text="موجودی و تراکنش‌های کیف پول اینجا نمایش داده می‌شود." phase="فازهای بعدی (کیف پول و پرداخت)" />
         <EmptyState icon={LifeBuoy} title="تیکت‌های پشتیبانی" text="درخواست‌های پشتیبانی و پاسخ‌ها اینجا نمایش داده می‌شود." phase="فازهای بعدی (پشتیبانی)" />

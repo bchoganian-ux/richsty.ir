@@ -5,7 +5,7 @@ import { saveImageUpload } from "@/lib/uploads/service";
 import { Prisma } from "@/generated/prisma/client";
 import { computeSlots, validateRanges, type MinuteRange, type TimeRange } from "./availability";
 import { BLOCKING_STATUSES, checkTransition, initialStatus, type BookingStatusName, type Party } from "./state-machine";
-import { addDays, fromTehran, isDateString, tehranDate, weekdayOf } from "./time";
+import { addDays, formatTehranDay, formatTehranTime, fromTehran, isDateString, tehranDate, weekdayOf } from "./time";
 
 export class BookingError extends Error {}
 
@@ -268,7 +268,7 @@ export async function requestReschedule(id: string, newStart: Date, actor: Actor
     await lockStylist(tx, b.stylistId);
     await assertSlotFree(tx, b.stylistId, item, newStart, now, id);
     await tx.booking.update({ where: { id }, data: { status: "RESCHEDULE_REQUESTED", requestedStartsAt: newStart, requestedEndsAt: new Date(newStart.getTime() + full.durationMin * 60_000) } });
-    await tx.bookingStatusHistory.create({ data: { bookingId: id, fromStatus: b.status, toStatus: "RESCHEDULE_REQUESTED", actorId: actor.id, reason: `زمان پیشنهادی: ${newStart.toISOString()}` } });
+    await tx.bookingStatusHistory.create({ data: { bookingId: id, fromStatus: b.status, toStatus: "RESCHEDULE_REQUESTED", actorId: actor.id, reason: `زمان پیشنهادی: ${formatTehranDay(tehranDate(newStart))}، ساعت ${formatTehranTime(newStart)}` } });
   }, TX_OPTS);
   await audit({ action: "booking.status_changed", actorId: actor.id, targetType: "Booking", targetId: id, ip: actor.ip, meta: { to: "RESCHEDULE_REQUESTED", requested: newStart.toISOString() } });
 }

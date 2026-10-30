@@ -6,6 +6,9 @@ import { db } from "@/lib/db";
 import { Forbidden } from "@/components/forbidden";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { LinkCard } from "@/components/dashboard/link-card";
+import { FINAL_STATUSES } from "@/lib/booking/state-machine";
+import { toPersianDigits } from "@/lib/format";
 import { StatusPill } from "@/components/admin/row-actions";
 import { Card } from "@/components/ui/card";
 
@@ -19,6 +22,10 @@ export default async function StylistPage() {
     where: { userId: user.id },
     select: { displayName: true, title: true, bio: true, specialties: true, isPublished: true },
   });
+  const [open, pending] = await Promise.all([
+    db.booking.count({ where: { stylistId: user.id, status: { notIn: FINAL_STATUSES } } }),
+    db.booking.count({ where: { stylistId: user.id, status: "PENDING_STYLIST_REVIEW" } }),
+  ]);
   const specialties = Array.isArray(member?.specialties) ? member.specialties.filter((s): s is string => typeof s === "string") : [];
   return (
     <>
@@ -49,8 +56,8 @@ export default async function StylistPage() {
           )}
         </Card>
         <div className="grid gap-4 md:grid-cols-2">
-          <EmptyState icon={CalendarCheck} title="نوبت‌های امروز و آینده" text="نوبت‌های رزروشده برای شما اینجا نمایش داده می‌شود." phase="فاز چهار (رزرو نوبت)" />
-          <EmptyState icon={CalendarClock} title="برنامه کاری" text="ساعات کاری، استراحت و مرخصی شما اینجا تنظیم می‌شود." phase="فاز چهار (رزرو نوبت)" />
+          <LinkCard href="/stylist/bookings" icon={CalendarCheck} title="نوبت‌های من" text={`${toPersianDigits(String(open))} نوبت باز، ${toPersianDigits(String(pending))} در انتظار تأیید شما`} testId="overview-bookings" />
+          <LinkCard href="/stylist/schedule" icon={CalendarClock} title="برنامه کاری" text="ساعات کاری، استراحت و مرخصی." />
           <EmptyState icon={Wallet} title="کیف پول و تسویه" text="درآمد، کمیسیون و تسویه‌ها اینجا نمایش داده می‌شود." phase="فازهای بعدی (کیف پول و تسویه)" />
         </div>
       </div>
