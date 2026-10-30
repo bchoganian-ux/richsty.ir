@@ -1,5 +1,5 @@
 /** Every app table, wiped before each unit test and before the e2e run (test DB only). */
-export const ALL_TABLES = ["Session", "PasswordResetToken", "AuditLog", "RateLimit", "MenuItem", "SiteSetting", "Page", "HomeSection", "TeamMember", "TrustBadge", "Upload", "ContactMessage", "RecoveryCode", "LoginChallenge", "BookingSetting", "CatalogImage", "PackageService", "StylistService", "Package", "Service", "ServiceCategory", "Product", "ProductCategory", "User"];
+export const ALL_TABLES = ["Session", "PasswordResetToken", "AuditLog", "RateLimit", "MenuItem", "SiteSetting", "Page", "HomeSection", "TeamMember", "TrustBadge", "Upload", "ContactMessage", "RecoveryCode", "LoginChallenge", "BookingSetting", "CatalogImage", "PackageService", "StylistService", "Package", "Service", "ServiceCategory", "Product", "ProductCategory", "StylistWorkingHours", "StylistBreak", "StylistTimeOff", "BookingPhoto", "BookingStatusHistory", "Booking", "User"];
 
 type Raw = { $executeRawUnsafe(sql: string): Promise<unknown>; $transaction<T>(fn: (tx: Raw) => Promise<T>): Promise<T> };
 

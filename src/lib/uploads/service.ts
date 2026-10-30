@@ -12,6 +12,13 @@ export function publicUploadDir() {
   return path.resolve(process.env.UPLOAD_DIR || "uploads", "public");
 }
 
+/** Private images (booking photos) live in <UPLOAD_DIR>/private and are only served by authorized routes. */
+export function privateUploadDir() {
+  return path.resolve(process.env.UPLOAD_DIR || "uploads", "private");
+}
+
+const dirFor = (visibility: "PUBLIC" | "PRIVATE") => (visibility === "PRIVATE" ? privateUploadDir() : publicUploadDir());
+
 /** Decode, check dimensions, re-encode to WebP (drops EXIF/metadata) and make a thumbnail. */
 export async function processImage(buf: Buffer) {
   const kind = checkImageBytes(buf);
@@ -32,18 +39,19 @@ export async function processImage(buf: Buffer) {
 }
 
 /** Validates and stores an admin-uploaded public image. Callers must have checked the role. */
-export async function saveImageUpload(file: File, alt: string, actor: { id: string; ip?: string | null }) {
+export async function saveImageUpload(file: File, alt: string, actor: { id: string; ip?: string | null }, opts: { visibility?: "PUBLIC" | "PRIVATE" } = {}) {
+  const visibility = opts.visibility ?? "PUBLIC";
   if (file.size > MAX_UPLOAD_BYTES) throw new UploadError("حجم تصویر باید حداکثر ۵ مگابایت باشد."); // before reading it
   const img = await processImage(Buffer.from(await file.arrayBuffer()));
   const name = randomBytes(16).toString("hex");
   const mainName = `${name}.webp`;
   const thumbName = `${name}-thumb.webp`;
-  const dir = publicUploadDir();
+  const dir = dirFor(visibility);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, mainName), img.main, { flag: "wx" });
   await writeFile(path.join(dir, thumbName), img.thumb, { flag: "wx" });
   const upload = await db.upload.create({
-    data: { path: mainName, thumbPath: thumbName, mime: "image/webp", width: img.width, height: img.height, bytes: img.main.length, alt, visibility: "PUBLIC", uploadedById: actor.id },
+    data: { path: mainName, thumbPath: thumbName, mime: "image/webp", width: img.width, height: img.height, bytes: img.main.length, alt, visibility, uploadedById: actor.id },
   });
   await audit({ action: "upload.created", actorId: actor.id, targetType: "Upload", targetId: upload.id, ip: actor.ip, meta: { bytes: upload.bytes, width: upload.width, height: upload.height } });
   return upload;
@@ -52,10 +60,10 @@ export async function saveImageUpload(file: File, alt: string, actor: { id: stri
 /** Removes an upload that nothing references any more (row + files). */
 export async function deleteUploadIfUnused(id: string | null | undefined, actor: { id: string; ip?: string | null }) {
   if (!id) return;
-  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true, catalogImages: true } } } });
-  if (!u || u._count.teamMembers > 0 || u._count.badges > 0 || u._count.catalogImages > 0) return;
+  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true, catalogImages: true, bookingPhotos: true } } } });
+  if (!u || u._count.teamMembers > 0 || u._count.badges > 0 || u._count.catalogImages > 0 || u._count.bookingPhotos > 0) return;
   await db.upload.delete({ where: { id } });
-  for (const f of [u.path, u.thumbPath]) if (f && isSafeMediaName(f)) await rm(path.join(publicUploadDir(), f), { force: true });
+  for (const f of [u.path, u.thumbPath]) if (f && isSafeMediaName(f)) await rm(path.join(dirFor(u.visibility), f), { force: true });
   await audit({ action: "upload.deleted", actorId: actor.id, targetType: "Upload", targetId: id, ip: actor.ip });
 }
 
@@ -76,4 +84,20 @@ export async function readPublicMedia(name: string): Promise<Buffer | null> {
 
 export function mediaUrl(name: string | null | undefined) {
   return name ? `/media/${name}` : null;
+}
+
+/** Bytes of a PRIVATE upload (main image or thumbnail). Callers must have checked access first. */
+export async function readPrivateUpload(uploadId: string, thumb = false): Promise<Buffer | null> {
+  const u = await db.upload.findUnique({ where: { id: uploadId }, select: { path: true, thumbPath: true, visibility: true } });
+  if (!u || u.visibility !== "PRIVATE") return null;
+  const name = thumb ? (u.thumbPath ?? u.path) : u.path;
+  if (!isSafeMediaName(name)) return null;
+  const dir = privateUploadDir();
+  const full = path.resolve(dir, name);
+  if (path.dirname(full) !== dir) return null;
+  try {
+    return await readFile(full);
+  } catch {
+    return null;
+  }
 }

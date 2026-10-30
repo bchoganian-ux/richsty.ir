@@ -207,5 +207,8 @@ export async function removeCatalogImage(imageId: string, actor: Actor, opts: { 
 }
 
 // Hooks for later blocks (bookings in 4B, orders in 4C) so catalog rows in use are never hard-deleted.
-async function assertNoBookings(_kind: "service" | "package", _id: string) {}
+async function assertNoBookings(kind: "service" | "package", id: string) {
+  const n = await db.booking.count({ where: kind === "service" ? { serviceId: id } : { packageId: id } });
+  if (n > 0) throw new CatalogError("برای این مورد رزرو ثبت شده است؛ به‌جای حذف، آن را غیرفعال کنید.");
+}
 async function assertNoOrders(_productId: string) {}

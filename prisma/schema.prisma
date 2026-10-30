@@ -46,6 +46,13 @@ model User {
   messagesDone   ContactMessage[]     @relation("MessageHandler")
   recoveryCodes  RecoveryCode[]
   stylistServices StylistService[]
+  workingHours    StylistWorkingHours[]
+  breaks          StylistBreak[]
+  timeOff         StylistTimeOff[]
+  bookingsAsCustomer Booking[]        @relation("BookingCustomer")
+  bookingsAsStylist  Booking[]        @relation("BookingStylist")
+  bookingHistory     BookingStatusHistory[]
+  bookingPhotos      BookingPhoto[]
   loginChallenges LoginChallenge[]
 
   @@index([role, status])
@@ -213,6 +220,7 @@ model Upload {
   teamMembers   TeamMember[]
   badges        TrustBadge[]
   catalogImages CatalogImage[]
+  bookingPhotos BookingPhoto[]
 }
 
 model TeamMember {
@@ -342,6 +350,7 @@ model Service {
   images      CatalogImage[]
   packages    PackageService[]
   stylists    StylistService[]
+  bookings    Booking[]
 
   @@index([isActive, sortOrder])
   @@index([categoryId])
@@ -361,6 +370,7 @@ model Package {
   updatedAt   DateTime         @updatedAt
   services    PackageService[]
   images      CatalogImage[]
+  bookings    Booking[]
 
   @@index([isActive, sortOrder])
 }
@@ -435,4 +445,129 @@ model CatalogImage {
   @@index([serviceId])
   @@index([packageId])
   @@index([productId])
+}
+
+// ---- Phase 4B: scheduling + booking ----
+// Times of day are minutes from midnight Tehran time; weekday 0 = Saturday (like WEEKDAYS). Datetimes are UTC.
+
+model StylistWorkingHours {
+  id        String @id @default(cuid())
+  stylistId String
+  weekday   Int
+  startMin  Int
+  endMin    Int
+  stylist   User   @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+
+  @@index([stylistId, weekday])
+}
+
+/** Recurring weekly break (e.g. lunch). */
+model StylistBreak {
+  id        String @id @default(cuid())
+  stylistId String
+  weekday   Int
+  startMin  Int
+  endMin    Int
+  stylist   User   @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+
+  @@index([stylistId, weekday])
+}
+
+/** One-off unavailability (leave, sick day). */
+model StylistTimeOff {
+  id        String   @id @default(cuid())
+  stylistId String
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String?  @db.VarChar(200)
+  createdAt DateTime @default(now())
+  stylist   User     @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+
+  @@index([stylistId, startsAt])
+}
+
+enum BookingStatus {
+  PENDING_STYLIST_REVIEW
+  AWAITING_APPOINTMENT
+  REJECTED
+  IN_PROGRESS
+  RESCHEDULE_REQUESTED
+  NO_SHOW
+  CANCELLED
+  AWAITING_FINAL_CONFIRMATION
+  COMPLETED
+}
+
+/** Recorded only; there is no payment gateway yet (Phase Five). */
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum BookingPhotoKind {
+  BEFORE
+  AFTER
+}
+
+model Booking {
+  id                 String          @id @default(cuid())
+  customerId         String
+  stylistId          String
+  serviceId          String?
+  packageId          String?
+  itemName           String          @db.VarChar(120) // snapshot of the service/package name
+  startsAt           DateTime
+  endsAt             DateTime
+  durationMin        Int
+  priceRials         BigInt // snapshot at booking time
+  status             BookingStatus
+  paymentStatus      PaymentStatus   @default(UNPAID)
+  customerNote       String?         @db.VarChar(1000)
+  requestedStartsAt  DateTime? // reschedule request
+  requestedEndsAt    DateTime?
+  arrivedAt          DateTime?
+  arrivedById        String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  customer           User            @relation("BookingCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  stylist            User            @relation("BookingStylist", fields: [stylistId], references: [id], onDelete: Restrict)
+  service            Service?        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  package            Package?        @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  history            BookingStatusHistory[]
+  photos             BookingPhoto[]
+
+  @@index([stylistId, startsAt])
+  @@index([customerId, startsAt])
+  @@index([status, startsAt])
+}
+
+model BookingStatusHistory {
+  id         String         @id @default(cuid())
+  bookingId  String
+  fromStatus BookingStatus?
+  toStatus   BookingStatus
+  actorId    String?
+  reason     String?        @db.VarChar(500)
+  createdAt  DateTime       @default(now())
+  booking    Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  actor      User?          @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, createdAt])
+}
+
+/** Private photo (Upload visibility PRIVATE), served only to the customer, the assigned stylist and admins. */
+model BookingPhoto {
+  id           String           @id @default(cuid())
+  bookingId    String
+  kind         BookingPhotoKind
+  uploadId     String
+  uploadedById String?
+  createdAt    DateTime         @default(now())
+  booking      Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  upload       Upload           @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+  uploadedBy   User?            @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, kind])
 }

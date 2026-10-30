@@ -50,7 +50,12 @@ export type AuditAction =
   | "catalog.image_added"
   | "catalog.image_removed"
   | "catalog.stylists_changed"
-  | "booking.settings_updated";
+  | "booking.settings_updated"
+  | "booking.created"
+  | "booking.status_changed"
+  | "booking.payment_recorded"
+  | "booking.photo_added"
+  | "booking.schedule_updated";
 
 export async function audit(entry: {
   action: AuditAction;
