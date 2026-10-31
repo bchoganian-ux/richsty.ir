@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-10-31 · Current phase: **Phase Eight (reports, backups, SEO, performance) — done, awaiting owner approval**. Next: Phase Nine (not started; needs approval). Phase Five finance decisions are still open (see below).
+Last updated: 2026-11-01 · Current phase: **Phase Nine (security review + release preparation, NO deploy) — PAUSED by the owner**. Phase Eight done. Phase Five finance decisions are still open (see below).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -43,7 +43,28 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
-## Phase Eight — reports, backups, SEO, performance — DONE (2026-10-31), awaiting owner approval
+## Phase Nine — security review + release preparation — PAUSED (2026-11-01)
+Owner approved Phase Nine without deployment ("don't move it to the host now"), then asked to pause. Nothing deployed or pushed.
+
+Done (committed):
+| Item | Status | Notes |
+|---|---|---|
+| Authorization inventory | Implemented + tested | `tests/unit/authz-inventory.test.ts`: every exported server action (90+) and every route handler must reach a server-side guard (directly or via a local helper) or be on a short, explained public allowlist. No gaps found |
+| Client IP / TRUST_PROXY (finding: Medium) | Fixed + tested | IP was taken from the LEFTMOST X-Forwarded-For entry (client-forgeable → per-IP rate limits bypassable). Now `src/lib/request-ip.ts`: entry added by the outermost trusted proxy (`TRUST_PROXY` hops, default 1; 0 = ignore headers) |
+| Open redirect (finding: Medium) | Fixed + tested | `safeRedirectPath` accepted "/<TAB>/evil.com" (browsers strip the tab → //evil.com); now rejects whitespace, control chars and backslashes anywhere |
+| Dependencies (finding: High, upstream) | Fixed | `npm audit`: sharp 0.34.5 inherited libvips/libheif/librsvg CVEs → sharp 0.35.5 (same version Next uses); audit now 0 vulnerabilities; image tests pass |
+| Secrets in git history | Checked | no .env, keys or real passwords ever committed |
+| Reviewed OK | Checked | raw HTML only in escaped JSON-LD + fixed theme script; session cookie httpOnly/sameSite=lax/secure in prod; rate limits on login/register/2FA/contact/booking/checkout/payment/tickets/password; log redaction; error pages show only a digest |
+
+Done (in the pause commit, NOT yet verified by a full test run):
+- 9B nonce CSP: `src/proxy.ts` (fresh nonce per request, script-src without 'unsafe-inline', 'strict-dynamic'; styles keep 'unsafe-inline'); CSP removed from next.config headers; theme script carries the nonce (`theme-key.ts` split out for the client toggle).
+- 9B HTTP 403: `experimental.authInterrupts` + `forbidden()` in `requireRolePage` + `src/app/forbidden.tsx`.
+- `tests/e2e/security-headers.spec.ts`: 3 of 4 tests passed against the production build (nonce/headers, no CSP violations on public pages and dashboards); the 403 test failed only on a duplicate robots meta locator, fixed but not re-run.
+- sharp 0.35 type fix in `src/lib/uploads/service.ts`.
+
+**Exact next step when resumed:** run `npx.cmd tsc --noEmit`, `npm.cmd test`, `npm.cmd run build`, `npm.cmd run test:e2e` (the forbidden() change affects every role-gated page — check all old e2e pass); then 9C (cross-phase integration journeys in production mode), 9D (`npm run package` → dist/, docs/DEPLOYMENT.md for cPanel/DirectAdmin + VPS, env list, release-readiness checklist; run the package locally on another port against the dev DB, then stop it), 9E (`npm run backup:verify` if the restore_test GRANT exists), write docs/SECURITY_REVIEW.md, update docs, commit "Phase 9: security review and release preparation". No deploy.
+
+## Phase Eight — reports, backups, SEO, performance — DONE (2026-10-31)
 Migration `20261031121037_report_indexes` (indexes only). No finance rule was changed. Hosting still undecided → everything stays
 portable (Node app on shared cPanel/DirectAdmin or VPS; no Redis, no queues, no background workers).
 

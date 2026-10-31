@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { THEME_STORAGE_KEY } from "./theme-script";
+import { THEME_STORAGE_KEY } from "./theme-key";
 
 type Pref = "system" | "light" | "dark";
 const NEXT: Record<Pref, Pref> = { system: "light", light: "dark", dark: "system" };

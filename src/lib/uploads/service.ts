@@ -22,7 +22,7 @@ const dirFor = (visibility: "PUBLIC" | "PRIVATE") => (visibility === "PRIVATE" ?
 /** Decode, check dimensions, re-encode to WebP (drops EXIF/metadata) and make a thumbnail. */
 export async function processImage(buf: Buffer) {
   const kind = checkImageBytes(buf);
-  let meta: sharp.Metadata;
+  let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
   try {
     meta = await sharp(buf, { limitInputPixels: MAX_DIMENSION * MAX_DIMENSION, failOn: "error" }).metadata();
   } catch {

@@ -1,5 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import type { Role } from "@/generated/prisma/enums";
 import { getCurrentUser } from "./current-user";
 import { hasRole } from "./roles";
@@ -20,10 +20,14 @@ export async function requireUser(nextPath?: string, opts: { allowPendingPasswor
   return user;
 }
 
-/** For pages: returns the user if they have one of the roles, otherwise `{ forbidden: true }`. */
+/**
+ * For pages: returns the user if they have one of the roles; otherwise renders app/forbidden.tsx with HTTP 403
+ * (forbidden() throws). `forbidden` stays in the result so existing `if (forbidden)` checks keep compiling.
+ */
 export async function requireRolePage(allowed: readonly Role[], nextPath?: string) {
   const user = await requireUser(nextPath);
-  return hasRole(user.role, allowed) ? { user, forbidden: false as const } : { user, forbidden: true as const };
+  if (!hasRole(user.role, allowed)) forbidden();
+  return { user, forbidden: false as boolean };
 }
 
 /** For server actions and route handlers: throws if not allowed (also while a password change is pending). */

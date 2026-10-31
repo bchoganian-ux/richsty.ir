@@ -2,23 +2,9 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
 
-// Next.js injects inline bootstrap scripts, so script-src needs 'unsafe-inline'
-// until nonce-based CSP is added (tracked in PROJECT_STATUS.md).
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws:" : ""}`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
+// Content-Security-Policy (with a per-request nonce) is set by src/proxy.ts for pages.
 
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -31,7 +17,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@node-rs/argon2", "sharp"],
   // Admin image uploads go through server actions (images are capped at 5 MB in src/lib/uploads).
-  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // authInterrupts: forbidden() → app/forbidden.tsx with HTTP 403.
+  experimental: { serverActions: { bodySizeLimit: "6mb" }, authInterrupts: true },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
