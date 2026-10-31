@@ -151,7 +151,7 @@ export async function getPublicPost(slug: string) {
     },
   });
   if (!p) return null;
-  const img = p.featuredImage?.visibility === "PUBLIC" ? { url: mediaUrl(p.featuredImage.path)!, alt: p.featuredImage.alt, width: p.featuredImage.width, height: p.featuredImage.height } : null;
+  const img = p.featuredImage?.visibility === "PUBLIC" ? { url: mediaUrl(p.featuredImage.path)!, thumbUrl: mediaUrl(p.featuredImage.thumbPath ?? p.featuredImage.path)!, alt: p.featuredImage.alt, width: p.featuredImage.width, height: p.featuredImage.height } : null;
   return { ...p, image: img, tags: p.tags.map((t) => t.tag) };
 }
 

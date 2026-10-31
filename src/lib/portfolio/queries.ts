@@ -56,8 +56,8 @@ function toPublic(r: Row): PublicPortfolioItem | null {
 const PUBLISHED = { status: "PUBLISHED" as const, publicBeforeId: { not: null }, publicAfterId: { not: null } };
 export const PORTFOLIO_PAGE_SIZE = 12;
 
-export async function listPublicPortfolio(opts: { categoryId?: string; page?: number; take?: number } = {}) {
-  try {
+/** Throws on DB errors (cache-safe); listPublicPortfolio adds the empty fallback. */
+export async function loadPublicPortfolio(opts: { categoryId?: string; page?: number; take?: number } = {}) {
     const where = { ...PUBLISHED, ...(opts.categoryId ? { categoryId: opts.categoryId } : {}) };
     const take = opts.take ?? PORTFOLIO_PAGE_SIZE;
     const page = opts.page ?? 1;
@@ -66,10 +66,25 @@ export async function listPublicPortfolio(opts: { categoryId?: string; page?: nu
       db.portfolioEntry.findMany({ where, orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }], skip: (page - 1) * take, take, select: publicSelect }),
     ]);
     return { total, items: rows.map(toPublic).filter((x): x is PublicPortfolioItem => !!x), pages: Math.max(1, Math.ceil(total / take)) };
+}
+
+export async function listPublicPortfolio(opts: { categoryId?: string; page?: number; take?: number } = {}) {
+  try {
+    return await loadPublicPortfolio(opts);
   } catch (error) {
     logger.error("portfolio unavailable", { error });
     return { total: 0, items: [], pages: 1 };
   }
+}
+
+/** Published entries for the sitemap (only those whose public copies are actually served). */
+export async function listPublishedPortfolioForSitemap() {
+  return db.portfolioEntry.findMany({
+    where: { ...PUBLISHED, publicBefore: { visibility: "PUBLIC" }, publicAfter: { visibility: "PUBLIC" } },
+    orderBy: { publishedAt: "desc" },
+    take: 5000,
+    select: { id: true, updatedAt: true },
+  });
 }
 
 export async function getPublicPortfolioItem(id: string) {

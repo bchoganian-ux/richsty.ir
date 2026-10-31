@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarCheck } from "lucide-react";
-import { getPriceUnit, getPublicService } from "@/lib/catalog/queries";
+import { getPriceUnit } from "@/lib/catalog/queries";
+import { cachedPublicService } from "@/lib/public-cache";
 import { CategoryIcon } from "@/lib/catalog/icons";
 import { markdownToText } from "@/lib/cms/markdown";
 import { pageMetadata } from "@/lib/seo";
@@ -16,14 +17,14 @@ const valid = (slug: string) => /^[a-z0-9-]{2,80}$/.test(slug);
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const s = valid(slug) ? await getPublicService(slug) : null;
+  const s = valid(slug) ? await cachedPublicService(slug) : null;
   if (!s) return {};
-  return pageMetadata({ title: s.name, description: s.description ? markdownToText(s.description) : null, path: `/services/${s.slug}` });
+  return pageMetadata({ title: s.name, description: s.description ? markdownToText(s.description) : null, path: `/services/${s.slug}`, image: s.images[0] ? { url: s.images[0].url, alt: s.images[0].alt, width: s.images[0].width, height: s.images[0].height } : null });
 }
 
 export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [s, unit] = await Promise.all([valid(slug) ? getPublicService(slug) : null, getPriceUnit()]);
+  const [s, unit] = await Promise.all([valid(slug) ? cachedPublicService(slug) : null, getPriceUnit()]);
   if (!s) notFound();
   return (
     <PageShell title={s.name} lead={s.category?.name}>

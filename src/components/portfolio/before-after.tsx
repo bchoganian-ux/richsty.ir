@@ -1,8 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
+import { ResponsiveImg } from "@/components/ui/responsive-img";
 
-type Img = { url: string; alt: string; width: number; height: number };
+type Img = { url: string; thumbUrl?: string; alt: string; width: number; height: number };
+const SIZES = "(min-width: 768px) 768px, 100vw";
 
 /** Before/after comparison. The range input drives it: works with mouse, touch and keyboard (arrows, Home/End). */
 export function BeforeAfter({ before, after }: { before: Img; after: Img }) {
@@ -11,11 +13,9 @@ export function BeforeAfter({ before, after }: { before: Img; after: Img }) {
   return (
     <div className="space-y-3" data-testid="before-after">
       <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-2" style={{ aspectRatio: `${after.width} / ${after.height}` }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- our own public WebP */}
-        <img src={after.url} alt={after.alt} width={after.width} height={after.height} className="absolute inset-0 h-full w-full object-cover" />
+        <ResponsiveImg src={after.url} thumb={after.thumbUrl} alt={after.alt} width={after.width} height={after.height} sizes={SIZES} priority className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element -- our own public WebP */}
-          <img src={before.url} alt="" width={before.width} height={before.height} className="h-full w-full object-cover" />
+          <ResponsiveImg src={before.url} thumb={before.thumbUrl} alt="" width={before.width} height={before.height} sizes={SIZES} priority className="h-full w-full object-cover" />
         </div>
         <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-surface shadow" style={{ left: `${pos}%` }} aria-hidden="true" />
         <span className="absolute top-2 left-2 rounded-full bg-surface/90 px-2 py-0.5 text-xs">قبل</span>

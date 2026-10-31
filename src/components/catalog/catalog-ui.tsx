@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Clock, ImageIcon } from "lucide-react";
 import type { PublicImage } from "@/lib/catalog/queries";
 import { formatDuration, formatMoney, type PriceUnitName } from "@/lib/money";
+import { ResponsiveImg } from "@/components/ui/responsive-img";
 import { Card } from "@/components/ui/card";
 
 export function Price({ rials, unit, className }: { rials: string; unit: PriceUnitName; className?: string }) {
@@ -49,8 +50,17 @@ export function Gallery({ images }: { images: PublicImage[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2" data-testid="gallery">
       {images.map((img, i) => (
-        // eslint-disable-next-line @next/next/no-img-element -- our own resized WebP
-        <img key={img.id} src={img.url} alt={img.alt} width={img.width} height={img.height} loading={i === 0 ? "eager" : "lazy"} className={i === 0 ? "w-full rounded-2xl object-cover sm:col-span-2" : "w-full rounded-2xl object-cover"} />
+        <ResponsiveImg
+          key={img.id}
+          src={img.url}
+          thumb={img.thumbUrl}
+          alt={img.alt}
+          width={img.width}
+          height={img.height}
+          priority={i === 0}
+          sizes={i === 0 ? "(min-width: 768px) 768px, 100vw" : "(min-width: 640px) 384px, 100vw"}
+          className={i === 0 ? "w-full rounded-2xl object-cover sm:col-span-2" : "w-full rounded-2xl object-cover"}
+        />
       ))}
     </div>
   );

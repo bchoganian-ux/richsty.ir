@@ -195,7 +195,7 @@ export function HomeSections({
                     <ArrowLeft className="h-4 w-4" aria-hidden />
                   </Link>
                 </div>
-                <PortfolioCarousel label={s.title} slides={portfolio.map((p) => ({ id: p.id, title: p.serviceName, subtitle: p.category?.name ?? null, image: { url: p.after.thumbUrl, alt: p.after.alt } }))} />
+                <PortfolioCarousel label={s.title} slides={portfolio.map((p) => ({ id: p.id, title: p.serviceName, subtitle: p.category?.name ?? null, image: { url: p.after.url, thumbUrl: p.after.thumbUrl, alt: p.after.alt, width: p.after.width, height: p.after.height } }))} />
               </section>
             );
           case "LATEST_POSTS":

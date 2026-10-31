@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ResponsiveImg } from "@/components/ui/responsive-img";
 
-export type Slide = { id: string; title: string; subtitle: string | null; image: { url: string; alt: string } };
+export type Slide = { id: string; title: string; subtitle: string | null; image: { url: string; thumbUrl: string; alt: string; width: number; height: number } };
 
 const INTERVAL = 5000;
 
@@ -57,8 +58,7 @@ export function PortfolioCarousel({ slides, label }: { slides: Slide[]; label: s
     >
       <div aria-live={reduced || paused ? "polite" : "off"} role="group" aria-roledescription="slide" aria-label={`${i + 1} از ${n}`} data-testid="carousel-slide" data-index={i}>
         <Link href={`/portfolio/${s.id}`} className="block overflow-hidden rounded-2xl border border-border bg-surface">
-          {/* eslint-disable-next-line @next/next/no-img-element -- our own public WebP thumbnail */}
-          <img src={s.image.url} alt={s.image.alt} loading="lazy" className="aspect-[4/3] w-full object-cover sm:aspect-[16/9]" />
+          <ResponsiveImg src={s.image.url} thumb={s.image.thumbUrl} alt={s.image.alt} width={s.image.width} height={s.image.height} sizes="(min-width: 1024px) 960px, 100vw" className="aspect-[4/3] w-full object-cover sm:aspect-[16/9]" />
           <span className="block p-4">
             <span className="block font-bold">{s.title}</span>
             {s.subtitle && <span className="block text-sm text-muted">{s.subtitle}</span>}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getPriceUnit, getPublicPackages } from "@/lib/catalog/queries";
+import { getPriceUnit } from "@/lib/catalog/queries";
+import { cachedPublicPackages } from "@/lib/public-cache";
 import { pageMetadata } from "@/lib/seo";
 import { PageShell } from "@/components/content/page-shell";
 import { CatalogCard, Duration, EmptyCatalog, Price } from "@/components/catalog/catalog-ui";
@@ -9,7 +10,7 @@ export function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PackagesPage() {
-  const [pkgs, unit] = await Promise.all([getPublicPackages(), getPriceUnit()]);
+  const [pkgs, unit] = await Promise.all([cachedPublicPackages(), getPriceUnit()]);
   return (
     <PageShell title="پکیج‌ها" lead="چند خدمت با هم، با یک قیمت." wide>
       {pkgs.length === 0 ? (

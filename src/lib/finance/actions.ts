@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { CATALOG_TAG, PORTFOLIO_TAG } from "@/lib/public-cache";
 import { z } from "zod";
 import { assertRole } from "@/lib/auth/guard";
 import { getRequestMeta } from "@/lib/auth/current-user";
@@ -26,7 +27,10 @@ function failure(e: unknown): FormState {
   return { error: FAILED };
 }
 const ok = (msg: string): FormState => ({ success: msg, at: Date.now() });
-const refresh = () => revalidatePath("/", "layout");
+const refresh = () => {
+  revalidatePath("/", "layout");
+  updateTag(CATALOG_TAG); updateTag(PORTFOLIO_TAG); // cached public reads (src/lib/public-cache.ts)
+};
 const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").slice(0, max);
 
 export async function startBookingRefundAction(_p: FormState, fd: FormData): Promise<FormState> {

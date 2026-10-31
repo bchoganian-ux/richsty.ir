@@ -31,10 +31,8 @@ export async function getPriceUnit(): Promise<PriceUnitName> {
 
 const activeService = { isActive: true, OR: [{ categoryId: null }, { category: { isActive: true } }] };
 
-export function getServiceCatalog() {
-  return safe(
-    "service catalog",
-    async () => {
+/** Throws on DB errors (so a cache never stores an empty fallback); getServiceCatalog adds the fallback. */
+export async function loadServiceCatalog() {
       const [categories, services] = await Promise.all([
         db.serviceCategory.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, description: true, icon: true } }),
         db.service.findMany({
@@ -44,9 +42,10 @@ export function getServiceCatalog() {
         }),
       ]);
       return { categories, services: services.map((s) => ({ ...s, priceRials: s.priceRials.toString(), images: images(s.images) })) };
-    },
-    { categories: [], services: [] },
-  );
+}
+export const SERVICE_CATALOG_FALLBACK = { categories: [], services: [] };
+export function getServiceCatalog(): ReturnType<typeof loadServiceCatalog> {
+  return safe("service catalog", loadServiceCatalog, SERVICE_CATALOG_FALLBACK);
 }
 export type PublicServiceCatalog = Awaited<ReturnType<typeof getServiceCatalog>>;
 
@@ -71,19 +70,17 @@ export async function getPublicService(slug: string) {
 
 const pkgServices = { select: { service: { select: { name: true, slug: true, durationMin: true, isActive: true } } } };
 
-export function getPublicPackages() {
-  return safe(
-    "packages",
-    async () =>
-      (
+export async function loadPublicPackages() {
+  return (
         await db.package.findMany({
           where: { isActive: true },
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           select: { id: true, slug: true, name: true, description: true, priceRials: true, durationMin: true, services: pkgServices, images: { ...imageSelect, take: 1 } },
         })
-      ).map((p) => ({ ...p, priceRials: p.priceRials.toString(), images: images(p.images), duration: p.durationMin ?? p.services.reduce((n, s) => n + s.service.durationMin, 0) })),
-    [],
-  );
+      ).map((p) => ({ ...p, priceRials: p.priceRials.toString(), images: images(p.images), duration: p.durationMin ?? p.services.reduce((n, s) => n + s.service.durationMin, 0) }));
+}
+export function getPublicPackages() {
+  return safe("packages", loadPublicPackages, []);
 }
 
 export async function getPublicPackage(slug: string) {
@@ -96,10 +93,7 @@ export async function getPublicPackage(slug: string) {
 
 const activeProduct = { isActive: true, OR: [{ categoryId: null }, { category: { isActive: true } }] };
 
-export function getShopCatalog() {
-  return safe(
-    "shop catalog",
-    async () => {
+export async function loadShopCatalog() {
       const [categories, products] = await Promise.all([
         db.productCategory.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, description: true } }),
         db.product.findMany({
@@ -109,9 +103,10 @@ export function getShopCatalog() {
         }),
       ]);
       return { categories, products: products.map((p) => ({ ...p, priceRials: p.priceRials.toString(), images: images(p.images) })) };
-    },
-    { categories: [], products: [] },
-  );
+}
+export const SHOP_CATALOG_FALLBACK = { categories: [], products: [] };
+export function getShopCatalog(): ReturnType<typeof loadShopCatalog> {
+  return safe("shop catalog", loadShopCatalog, SHOP_CATALOG_FALLBACK);
 }
 
 export async function getPublicProduct(slug: string) {

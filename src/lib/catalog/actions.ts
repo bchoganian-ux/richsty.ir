@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { CATALOG_TAG } from "@/lib/public-cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { assertRole } from "@/lib/auth/guard";
@@ -43,7 +44,10 @@ function failure(e: unknown, fileField?: string): FormState {
 }
 const ok = (msg: string): FormState => ({ success: msg, at: Date.now() });
 // Admin and public catalog pages are rendered per request; this refreshes the router cache everywhere.
-const refresh = () => revalidatePath("/", "layout");
+const refresh = () => {
+  revalidatePath("/", "layout");
+  updateTag(CATALOG_TAG); // cached public reads (src/lib/public-cache.ts)
+};
 
 type Schema<T> = { safeParse(v: unknown): { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } };
 

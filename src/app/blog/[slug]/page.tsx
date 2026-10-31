@@ -1,32 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPublicPost } from "@/lib/blog/service";
+import { cachedPublicPost } from "@/lib/public-cache";
 import { getSiteSettings } from "@/lib/cms/queries";
 import { markdownToText } from "@/lib/cms/markdown";
 import { pageMetadata, siteUrl } from "@/lib/seo";
+import { jsonLd } from "@/lib/seo-jsonld";
 import { formatJalaliDateTime } from "@/lib/format";
 import { PageShell } from "@/components/content/page-shell";
 import { RichText } from "@/components/content/rich-text";
+import { ResponsiveImg } from "@/components/ui/responsive-img";
 
 const valid = (s: string) => /^[a-z0-9-]{2,80}$/.test(s);
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const p = valid(slug) ? await getPublicPost(slug) : null;
+  const p = valid(slug) ? await cachedPublicPost(slug) : null;
   if (!p) return {};
-  const base = await pageMetadata({ title: p.seoTitle || p.title, description: p.seoDescription || p.excerpt || markdownToText(p.body), path: `/blog/${p.slug}` });
-  return { ...base, openGraph: { ...base.openGraph, type: "article", publishedTime: p.publishedAt?.toISOString(), images: p.image ? [{ url: p.image.url, alt: p.image.alt }] : undefined } };
-}
-
-/** JSON for a <script type="application/ld+json">: "<" escaped so text can never close the script tag. */
-function jsonLd(data: unknown) {
-  return JSON.stringify(data).replace(/</g, "\\u003c");
+  const base = await pageMetadata({ title: p.seoTitle || p.title, description: p.seoDescription || p.excerpt || markdownToText(p.body), path: `/blog/${p.slug}`, image: p.image ? { url: p.image.url, alt: p.image.alt } : null });
+  return { ...base, openGraph: { ...base.openGraph, type: "article", publishedTime: p.publishedAt?.toISOString() } };
 }
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const p = valid(slug) ? await getPublicPost(slug) : null;
+  const p = valid(slug) ? await cachedPublicPost(slug) : null;
   if (!p) notFound();
   const site = await getSiteSettings();
   const base = siteUrl();
@@ -47,8 +44,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
       <article className="space-y-6">
         {p.image && (
-          // eslint-disable-next-line @next/next/no-img-element -- our own public WebP
-          <img src={p.image.url} alt={p.image.alt} width={p.image.width} height={p.image.height} className="w-full rounded-2xl object-cover" />
+          <ResponsiveImg src={p.image.url} thumb={p.image.thumbUrl} alt={p.image.alt} width={p.image.width} height={p.image.height} priority sizes="(min-width: 768px) 768px, 100vw" className="w-full rounded-2xl object-cover" />
         )}
         <RichText source={p.body} />
         {p.tags.length > 0 && (

@@ -1,6 +1,7 @@
 import { UserRound } from "lucide-react";
 import type { PublicTeamMember } from "@/lib/cms/content-queries";
 import { Card } from "@/components/ui/card";
+import { ResponsiveImg } from "@/components/ui/responsive-img";
 
 /** Public team member card. Receives only public fields (see getPublishedTeam). */
 export function TeamCard({ member, headingLevel = "h2" }: { member: PublicTeamMember; headingLevel?: "h2" | "h3" }) {
@@ -9,8 +10,7 @@ export function TeamCard({ member, headingLevel = "h2" }: { member: PublicTeamMe
     <Card className="flex flex-col gap-4 p-5" data-testid="team-card">
       <div className="aspect-square w-full overflow-hidden rounded-xl bg-surface-2">
         {member.photo ? (
-          // eslint-disable-next-line @next/next/no-img-element -- our own resized WebP from /media
-          <img src={member.photo.url} alt={member.photo.alt} width={member.photo.width} height={member.photo.height} loading="lazy" className="h-full w-full object-cover" />
+          <ResponsiveImg src={member.photo.url} thumb={member.photo.thumbUrl} alt={member.photo.alt} width={member.photo.width} height={member.photo.height} sizes="(min-width: 1024px) 300px, (min-width: 640px) 45vw, 100vw" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full items-center justify-center text-muted">
             <UserRound className="h-12 w-12" aria-hidden />

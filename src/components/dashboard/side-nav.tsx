@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   BarChart3,
   BadgeCheck,
   Images,
@@ -59,6 +60,7 @@ const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
     { href: "/admin/shop/products", label: "محصولات", icon: Store },
     { href: "/admin/users", label: "کاربران", icon: Users, group: "کاربران" },
     { href: "/admin/audit", label: "گزارش رویدادها", icon: ScrollText },
+    { href: "/admin/system", label: "وضعیت سیستم", icon: Activity },
     { href: "/admin/portfolio", label: "نمونه‌کارها", icon: Images, group: "سایت" },
     { href: "/admin/blog", label: "وبلاگ", icon: Newspaper },
     { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings },

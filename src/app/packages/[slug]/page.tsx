@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarCheck } from "lucide-react";
-import { getPriceUnit, getPublicPackage } from "@/lib/catalog/queries";
+import { getPriceUnit } from "@/lib/catalog/queries";
+import { cachedPublicPackage } from "@/lib/public-cache";
 import { markdownToText } from "@/lib/cms/markdown";
 import { pageMetadata } from "@/lib/seo";
 import { PageShell } from "@/components/content/page-shell";
@@ -15,14 +16,14 @@ const valid = (slug: string) => /^[a-z0-9-]{2,80}$/.test(slug);
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const p = valid(slug) ? await getPublicPackage(slug) : null;
+  const p = valid(slug) ? await cachedPublicPackage(slug) : null;
   if (!p) return {};
-  return pageMetadata({ title: p.name, description: p.description ? markdownToText(p.description) : null, path: `/packages/${p.slug}` });
+  return pageMetadata({ title: p.name, description: p.description ? markdownToText(p.description) : null, path: `/packages/${p.slug}`, image: p.images[0] ? { url: p.images[0].url, alt: p.images[0].alt, width: p.images[0].width, height: p.images[0].height } : null });
 }
 
 export default async function PackagePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [p, unit] = await Promise.all([valid(slug) ? getPublicPackage(slug) : null, getPriceUnit()]);
+  const [p, unit] = await Promise.all([valid(slug) ? cachedPublicPackage(slug) : null, getPriceUnit()]);
   if (!p) notFound();
   return (
     <PageShell title={p.name}>

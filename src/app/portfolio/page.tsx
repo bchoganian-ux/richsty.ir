@@ -1,23 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
-import { listPortfolioCategories, listPublicPortfolio } from "@/lib/portfolio/queries";
-import { pageMetadata } from "@/lib/seo";
+import { cachedPortfolioCategories, cachedPublicPortfolio } from "@/lib/public-cache";
+import { pageMetadata, pagedPath } from "@/lib/seo";
 import { formatJalaliDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { PageShell } from "@/components/content/page-shell";
 import { Pagination } from "@/components/admin/pagination";
 import { Card } from "@/components/ui/card";
 
-export function generateMetadata(): Promise<Metadata> {
-  return pageMetadata({ title: "نمونه‌کارها", description: "نمونه‌کارهای قبل و بعد، فقط با اجازه مشتری‌ها.", path: "/portfolio" });
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ category?: string; page?: string }> }): Promise<Metadata> {
+  const page = z.coerce.number().int().min(1).max(1000).catch(1).parse((await searchParams).page);
+  return pageMetadata({ title: "نمونه‌کارها", description: "نمونه‌کارهای قبل و بعد، فقط با اجازه مشتری‌ها.", path: pagedPath("/portfolio", page) });
 }
 
 export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ category?: string; page?: string }> }) {
   const sp = await searchParams;
   const page = z.coerce.number().int().min(1).max(1000).catch(1).parse(sp.page);
   const categoryId = sp.category && /^[a-z0-9]{1,40}$/.test(sp.category) ? sp.category : undefined;
-  const [{ items, pages }, categories] = await Promise.all([listPublicPortfolio({ categoryId, page }), listPortfolioCategories()]);
+  const [{ items, pages }, categories] = await Promise.all([cachedPublicPortfolio({ categoryId, page }), cachedPortfolioCategories()]);
   const chip = (id: string | undefined, label: string) => (
     <Link key={id ?? "all"} href={id ? `/portfolio?category=${id}` : "/portfolio"} aria-current={categoryId === id ? "page" : undefined} className={cn("rounded-full border px-3 py-1 text-sm", categoryId === id ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:bg-surface-2")}>
       {label}

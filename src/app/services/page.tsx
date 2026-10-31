@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getPriceUnit, getServiceCatalog } from "@/lib/catalog/queries";
+import { getPriceUnit } from "@/lib/catalog/queries";
+import { cachedServiceCatalog } from "@/lib/public-cache";
 import { CategoryIcon } from "@/lib/catalog/icons";
 import { pageMetadata } from "@/lib/seo";
 import { PageShell } from "@/components/content/page-shell";
@@ -10,7 +11,7 @@ export function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ServicesPage() {
-  const [{ categories, services }, unit] = await Promise.all([getServiceCatalog(), getPriceUnit()]);
+  const [{ categories, services }, unit] = await Promise.all([cachedServiceCatalog(), getPriceUnit()]);
   const groups = [
     ...categories.map((c) => ({ ...c, items: services.filter((s) => s.categoryId === c.id) })),
     { id: "other", name: "سایر خدمات", description: null, icon: "star", items: services.filter((s) => !s.categoryId) },

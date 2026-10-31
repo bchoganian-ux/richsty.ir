@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PORTFOLIO_TAG } from "@/lib/public-cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { assertRole } from "@/lib/auth/guard";
@@ -27,7 +28,10 @@ function failure(e: unknown): FormState {
   return { error: FAILED };
 }
 const ok = (msg: string): FormState => ({ success: msg, at: Date.now() });
-const refresh = () => revalidatePath("/", "layout");
+const refresh = () => {
+  revalidatePath("/", "layout");
+  updateTag(PORTFOLIO_TAG); // cached public reads (src/lib/public-cache.ts)
+};
 
 // ---- Customer consent ----
 

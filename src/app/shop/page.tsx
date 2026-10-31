@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getPriceUnit, getShopCatalog } from "@/lib/catalog/queries";
+import { getPriceUnit } from "@/lib/catalog/queries";
+import { cachedShopCatalog } from "@/lib/public-cache";
 import { pageMetadata } from "@/lib/seo";
 import { PageShell } from "@/components/content/page-shell";
 import { CatalogCard, EmptyCatalog, Price } from "@/components/catalog/catalog-ui";
@@ -9,7 +10,7 @@ export function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ShopPage() {
-  const [{ categories, products }, unit] = await Promise.all([getShopCatalog(), getPriceUnit()]);
+  const [{ categories, products }, unit] = await Promise.all([cachedShopCatalog(), getPriceUnit()]);
   const groups = [
     ...categories.map((c) => ({ ...c, items: products.filter((p) => p.categoryId === c.id) })),
     { id: "other", name: "سایر محصولات", description: null, items: products.filter((p) => !p.categoryId) },
