@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  Images,
+  Newspaper,
   Bell,
   LifeBuoy,
   Landmark,
@@ -55,7 +57,9 @@ const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
     { href: "/admin/shop/products", label: "محصولات", icon: Store },
     { href: "/admin/users", label: "کاربران", icon: Users, group: "کاربران" },
     { href: "/admin/audit", label: "گزارش رویدادها", icon: ScrollText },
-    { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings, group: "سایت" },
+    { href: "/admin/portfolio", label: "نمونه‌کارها", icon: Images, group: "سایت" },
+    { href: "/admin/blog", label: "وبلاگ", icon: Newspaper },
+    { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings },
     { href: "/admin/menus", label: "منوها", icon: ListTree },
     { href: "/admin/home", label: "صفحه اصلی", icon: House },
     { href: "/admin/pages", label: "صفحه‌ها", icon: FileText },

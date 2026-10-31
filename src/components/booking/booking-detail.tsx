@@ -10,6 +10,7 @@ import { StatusBadge, whenLabel } from "./booking-list";
 import { BookingPhotoForm, ManualPaymentForm, TransitionButton } from "./booking-forms";
 import { PayButton } from "@/components/payments/pay-button";
 import { BookingFinancePanel } from "@/components/finance/booking-finance";
+import { ConsentPanel } from "@/components/portfolio/consent-panel";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getBookingForViewer>>>;
 
@@ -127,6 +128,8 @@ export function BookingDetail({ data, unit, back, notice, customerConfirmRequire
         {canBefore && <BookingPhotoForm id={b.id} kind="BEFORE" />}
         {canAfter && <BookingPhotoForm id={b.id} kind="AFTER" />}
       </Card>
+
+      {party === "CUSTOMER" && <ConsentPanel bookingId={b.id} />}
 
       <Card className="mt-6 space-y-3">
         <h2 className="font-bold">تاریخچه وضعیت</h2>

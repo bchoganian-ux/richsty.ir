@@ -5,6 +5,10 @@ import type { PublicServiceCatalog } from "@/lib/catalog/queries";
 import { CategoryIcon } from "@/lib/catalog/icons";
 import type { PriceUnitName } from "@/lib/money";
 import { CatalogCard, Duration, Price } from "@/components/catalog/catalog-ui";
+import type { PublicPortfolioItem } from "@/lib/portfolio/queries";
+import type { PublicPostCard } from "@/lib/blog/service";
+import { PortfolioCarousel } from "@/components/portfolio/carousel";
+import { PostCard } from "@/components/blog/post-card";
 import type { SiteSettings } from "@/lib/cms/schema";
 import { isSafeMenuHref } from "@/lib/cms/schema";
 import { RichText } from "@/components/content/rich-text";
@@ -36,12 +40,16 @@ export function HomeSections({
   team,
   catalog,
   unit,
+  portfolio = [],
+  posts = [],
 }: {
   sections: PublicHomeSection[];
   settings: SiteSettings;
   team: PublicTeamMember[];
   catalog: PublicServiceCatalog;
   unit: PriceUnitName;
+  portfolio?: PublicPortfolioItem[];
+  posts?: PublicPostCard[];
 }) {
   const featured = catalog.services.filter((s) => s.isFeatured).slice(0, 6);
   // Nothing configured (or DB unavailable): a plain hero from the site settings.
@@ -169,6 +177,45 @@ export function HomeSections({
                   </div>
                   <ContactDetails settings={settings} headingLevel="h3" />
                 </Card>
+              </section>
+            );
+          case "PORTFOLIO":
+            if (portfolio.length === 0) return null; // nothing published (with consent) yet
+            return (
+              <section key={s.id} aria-labelledby={`hs-${s.id}`} data-testid="home-section-PORTFOLIO">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 id={`hs-${s.id}`} className="text-2xl font-bold">
+                      {s.title}
+                    </h2>
+                    {s.subtitle && <p className="mt-1 text-muted">{s.subtitle}</p>}
+                  </div>
+                  <Link href="/portfolio" className="inline-flex items-center gap-1 text-sm text-accent-text">
+                    همه نمونه‌کارها
+                    <ArrowLeft className="h-4 w-4" aria-hidden />
+                  </Link>
+                </div>
+                <PortfolioCarousel label={s.title} slides={portfolio.map((p) => ({ id: p.id, title: p.serviceName, subtitle: p.category?.name ?? null, image: { url: p.after.thumbUrl, alt: p.after.alt } }))} />
+              </section>
+            );
+          case "LATEST_POSTS":
+            if (posts.length === 0) return null;
+            return (
+              <section key={s.id} aria-labelledby={`hs-${s.id}`} data-testid="home-section-LATEST_POSTS">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                  <h2 id={`hs-${s.id}`} className="text-2xl font-bold">
+                    {s.title}
+                  </h2>
+                  <Link href="/blog" className="inline-flex items-center gap-1 text-sm text-accent-text">
+                    همه مطالب
+                    <ArrowLeft className="h-4 w-4" aria-hidden />
+                  </Link>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {posts.map((p) => (
+                    <PostCard key={p.id} post={p} headingLevel="h3" />
+                  ))}
+                </div>
               </section>
             );
           case "CTA":

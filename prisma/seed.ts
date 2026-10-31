@@ -125,6 +125,8 @@ const HOME_SECTIONS = [
   { type: "INTRO" as const, title: "درباره مجموعه", body: `${PLACEHOLDER} معرفی کوتاه مجموعه را اینجا بنویسید.`, ctaLabel: "بیشتر بخوانید", ctaHref: "/about" },
   { type: "SERVICES_PLACEHOLDER" as const, title: "خدمات", subtitle: "فهرست خدمات و قیمت‌ها در فاز بعدی از پنل مدیریت اضافه می‌شود." },
   { type: "TEAM" as const, title: "تیم ما", subtitle: "آرایشگرها و متخصصان مجموعه" },
+  { type: "PORTFOLIO" as const, title: "نمونه‌کارها", subtitle: "فقط با اجازه مشتری‌ها" },
+  { type: "LATEST_POSTS" as const, title: "از وبلاگ" },
   { type: "CONTACT" as const, title: "تماس با ما", subtitle: "برای هماهنگی با ما در ارتباط باشید.", ctaLabel: "ارسال پیام", ctaHref: "/contact" },
 ];
 

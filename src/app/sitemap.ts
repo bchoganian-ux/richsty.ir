@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { listPublishedPagesForSitemap } from "@/lib/cms/content-queries";
 import { listPublicCatalogForSitemap } from "@/lib/catalog/queries";
+import { listPublishedPostsForSitemap } from "@/lib/blog/service";
 import { publicPagePath } from "@/lib/cms/paths";
 import { logger } from "@/lib/logger";
 import { siteUrl } from "@/lib/seo";
@@ -16,6 +17,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/services`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${base}/packages`, changeFrequency: "weekly", priority: 0.7 },
     { url: `${base}/shop`, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${base}/portfolio`, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${base}/blog`, changeFrequency: "weekly", priority: 0.7 },
   ];
   try {
     for (const p of await listPublishedPagesForSitemap())
@@ -24,6 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const s of c.services) entries.push({ url: `${base}/services/${s.slug}`, lastModified: s.updatedAt, changeFrequency: "monthly", priority: 0.8 });
     for (const p of c.packages) entries.push({ url: `${base}/packages/${p.slug}`, lastModified: p.updatedAt, changeFrequency: "monthly", priority: 0.6 });
     for (const p of c.products) entries.push({ url: `${base}/shop/${p.slug}`, lastModified: p.updatedAt, changeFrequency: "monthly", priority: 0.5 });
+    for (const p of await listPublishedPostsForSitemap()) entries.push({ url: `${base}/blog/${p.slug}`, lastModified: p.updatedAt, changeFrequency: "monthly", priority: 0.6 });
   } catch (error) {
     logger.error("sitemap pages unavailable", { error });
   }

@@ -50,6 +50,8 @@ export default async function setup() {
       { type: "SERVICES_PLACEHOLDER", title: "خدمات", sortOrder: 1 },
       { type: "TEAM", title: "تیم ما", sortOrder: 2 },
       { type: "CONTACT", title: "تماس با ما", ctaLabel: "ارسال پیام", ctaHref: "/contact", sortOrder: 3 },
+      { type: "PORTFOLIO", title: "نمونه‌کارها", sortOrder: 4 },
+      { type: "LATEST_POSTS", title: "از وبلاگ", sortOrder: 5 },
     ],
   });
   await db.$disconnect();
