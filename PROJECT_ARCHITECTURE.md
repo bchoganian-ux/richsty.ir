@@ -149,6 +149,24 @@ in sections 2–9 apply to both.
 - Finance: `financeTransaction(fn)` in `ledger.ts` wraps finance transactions (READ COMMITTED) and retries on Prisma
   P2034 (deadlock/write conflict) up to 4 attempts; external calls (gateway verify) stay outside the transaction.
 
+### Implemented in Phase Eight (reports, backups, SEO, performance)
+- Reports: `src/lib/reports/service.ts` — Tehran-day ranges (`resolveRange`: [from 00:00, to+1 00:00) Asia/Tehran → UTC),
+  one aggregated query per number (groupBy/aggregate, one raw GROUP BY for registrations per day). Revenue = VERIFIED
+  `Payment.amountRials` by `verifiedAt`; refunds = SALON_REVENUE side of REFUND ledger transactions; manual payments
+  reported apart. `/admin/reports` + `/admin/reports/export` (CSV, SUPER_ADMIN, 404 otherwise). Indexes: migration
+  `20261031121037_report_indexes`.
+- Backups: `scripts/backup.ts`, `backup-restore.ts`, `backup-verify.ts` (tsx) with pure guards in `scripts/backup-lib.ts`
+  (URL parsing, restore-target guard, BACKUP_DIR guard, naming, retention) and DB helpers in `scripts/backup-db.ts`.
+  Uses `mariadb-dump`/`mariadb` + system `tar` (no new dependency); credentials via a temporary option file. See docs/BACKUP.md.
+- SEO: `pageMetadata` (canonical, OG/Twitter, own image or `/og.png`, noindex option, `pagedPath`), `src/lib/seo-jsonld.ts`
+  (`jsonLd` escaping, `localBusinessJsonLd` — HairSalon only from admin-entered phone/address and filled fields),
+  `/og.png` route (next/og, Latin wordmark: the OG renderer cannot shape Persian), sitemap incl. published portfolio.
+- Cache: `src/lib/public-cache.ts` wraps the public catalog/blog/portfolio loaders in `unstable_cache` with tags
+  `pub:catalog`, `pub:blog`, `pub:portfolio`; actions' `refresh()` calls `updateTag`. Loaders throw (errors never cached);
+  Dates are revived after the JSON cache. Services stay uncached (unit tests and admin pages read the DB directly).
+- Images: `components/ui/responsive-img.tsx` — srcset of the stored 400 px + 1600 px WebP variants, sizes, lazy/async.
+- Monitoring: `src/lib/system/status.ts` (`healthCheck`, `lastBackup`, `systemStatus`), `GET /api/health`, `/admin/system`.
+
 ## 2. Modules
 Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
 Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,

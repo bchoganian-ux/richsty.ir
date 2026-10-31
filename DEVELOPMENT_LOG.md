@@ -63,3 +63,8 @@
 
 ## 2026-10-30 — Portfolio: unpublish instead of delete (owner rule)
 - Owner: without (or after withdrawn) consent an entry must not be deleted, only not published. Withdrawal, lowered scope and admin unpublish now hide the public copies (row → PRIVATE in the transaction, files moved out of the public folder) instead of deleting them; a new consent allows the admin to republish with the same copies; short cache for portfolio images. Unit tests updated (+1).
+
+## 2026-10-31 — Phase Eight (reports, backups, SEO, performance)
+- Owner approved Phase Eight. 8A reports (Tehran ranges, verified revenue/refunds/net, settlements, wallet liability, shop, tickets, registrations, CSV) + report indexes; 8B backup/restore/restore-test scripts with main-DB guard + docs/BACKUP.md; 8C SEO (canonicals, OG/Twitter, default OG image, HairSalon JSON-LD from real settings only, portfolio in sitemap, heading/alt checks); 8D tagged public read cache, srcset images, /api/health, admin system status, bundle-size and EXPLAIN review.
+- Found along the way: the dump's LOCK TABLES / ALTER statements need privileges the app user lacks on a new database → dumps use --skip-add-locks; the restore-test database still needs one GRANT by the owner (root). Portfolio share images use the default image on purpose (consent can be withdrawn; social caches cannot).
+- Results: unit 277/277, tsc clean, build OK, e2e 225/225, backup + restore test OK (e2e data: 463 rows, ledger consistent). Commits per block + final "Phase 8: reports, backups, SEO and performance". Phase Nine not started.

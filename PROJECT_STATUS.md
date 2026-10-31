@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-10-31 · Current phase: **Phase Seven (consent-aware portfolio + blog) — done, awaiting owner approval**. Next: Phase Eight (not started; needs approval). Phase Five finance decisions are still open (see below).
+Last updated: 2026-10-31 · Current phase: **Phase Eight (reports, backups, SEO, performance) — done, awaiting owner approval**. Next: Phase Nine (not started; needs approval). Phase Five finance decisions are still open (see below).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -23,7 +23,8 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 - Phase Four (catalog, scheduling + booking, shop orders) — 2026-10-30.
 - Phase Five (payments, wallets, ledger; rules pending) — 2026-10-31 (finance decisions still open).
 - Phase Six (support tickets + in-app notifications) — 2026-10-31.
-- Phase Seven (consent-aware portfolio + blog) — 2026-10-31, pending approval.
+- Phase Seven (consent-aware portfolio + blog) — 2026-10-31.
+- Phase Eight (reports, backups, SEO, performance) — 2026-10-31, pending approval.
 
 ## Phase 2A — CMS settings + menus — DONE (2026-10-30)
 | Area | Status | Notes |
@@ -42,7 +43,37 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
-## Phase Seven — consent-aware portfolio + blog — DONE (2026-10-31), awaiting owner approval
+## Phase Eight — reports, backups, SEO, performance — DONE (2026-10-31), awaiting owner approval
+Migration `20261031121037_report_indexes` (indexes only). No finance rule was changed. Hosting still undecided → everything stays
+portable (Node app on shared cPanel/DirectAdmin or VPS; no Redis, no queues, no background workers).
+
+| Area | Status | Notes |
+|---|---|---|
+| Reports `/admin/reports` | Implemented + tested | SUPER_ADMIN only; Tehran-day date range (default last 30 days, max 366); definitions printed on the page. Bookings by status / stylist / service (paginated), completed vs cancelled vs no-show; revenue = VERIFIED online payments (gross) − REFUND ledger transactions = net, manual salon payments shown separately (not in net); outstanding settlements (total + per stylist); wallet liability (customer + stylist wallets); shop orders by status, sold total, top 10 products (sold orders only); tickets by status + age of open tickets; registrations per day (per week > 92 days). Grouped queries only (no N+1). CSV export of all sections (formula-safe) |
+| Report indexes | Implemented | Booking(startsAt), Order(createdAt), Payment(status, verifiedAt), Settlement(status), Ticket(createdAt), Ticket(status, createdAt). EXPLAIN checked (see below) |
+| Backup `npm run backup` | Implemented + tested (run on this PC) | `mariadb-dump --single-transaction --skip-add-locks` + uploads (private + public) + manifest (row counts, migration, version) → `BACKUP_DIR/richstyle-YYYYMMDD-HHMMSS.tar.gz` (default `../richstyle-backups`, refused inside public/.next/uploads); written as .partial then renamed; retention `BACKUP_RETENTION_DAYS` (14), newest always kept; credentials only in a temporary option file |
+| Restore `npm run backup:restore` | Implemented + tested | `-- <archive> --target <db> [--uploads-dir <dir>]`; main DB refused unless `--i-understand --confirm <main db>`; live UPLOAD_DIR needs `--i-understand`; row counts checked after restore |
+| Restore test `npm run backup:verify` | Implemented + tested; **official target Blocked** | restores the latest archive into `RESTORE_TEST_DB` (default `richstyle_restore_test`, never main/test DB), compares row counts with the manifest, runs ledger reconciliation. The app DB user has no rights on `richstyle_restore_test` yet → owner must run one GRANT as MariaDB root (docs/BACKUP.md). Verified meanwhile with a temporary DB the existing grants allow (dropped afterwards) |
+| Backup docs | Implemented | `docs/BACKUP.md`: contents, settings, frequency (daily + before updates, weekly off-server copy, monthly restore test), Windows Task Scheduler + cron instructions (nothing scheduled on the PC), secrets kept separately (`TOTP_ENCRYPTION_KEY`, `IP_HASH_SALT`, DB password), encryption for off-server copies, limitations |
+| SEO | Implemented + tested | every public page: title/description, self-referencing canonical (paged lists keep `?page=N`; search results noindex), Open Graph + Twitter card with the page's own image (catalog, blog) or the default `/og.png` (brand only). Portfolio pages deliberately use the default image (social networks cache share images; consent can be withdrawn). HairSalon JSON-LD on the home page only once the admin entered a phone or address, with only filled fields (no rating/price/geo). Blog Article JSON-LD. Sitemap: published/active services, packages, products, pages, blog posts and portfolio entries only. robots.txt blocks private areas. One h1 per page, no skipped heading levels and alt on every image (checked by e2e on all public pages) |
+| Public read cache | Implemented + tested | `src/lib/public-cache.ts`: catalog, blog, portfolio reads cached with tags; every action that changes them clears the tag (`updateTag`) — catalog/shop/finance/blog/portfolio/booking actions. Portfolio 60 s max, others 300 s (only for changes outside the app). Errors are never cached |
+| Images | Implemented + tested | `ResponsiveImg`: both stored WebP sizes (400 px + 1600 px) in srcset/sizes, lazy + async decoding, priority for the main image; catalog gallery, team, carousel, blog post, before/after slider |
+| Health + status | Implemented + tested | `GET /api/health` → 200 `{status, db, time}` / 503 (no versions/hosts/errors, no-store) for uptime monitors; admin `/admin/system`: DB ok + latency, DB size, last migration, last backup (warning after 36 h), upload files/size, free disk, app version, uptime |
+| Dependencies | Checked | all dependencies in use; none added in Phase Eight |
+
+First-load JavaScript (production build, measured in a fresh browser per route; gzip / raw):
+`/` 140.9 / 465.9 KB · `/services` `/shop` `/portfolio` `/blog` `/team` 139.4 / 462.6 KB · `/contact` 141.4 KB · `/login` `/register` 141.0 KB ·
+`/admin` `/admin/reports` `/admin/system` `/admin/bookings` 143.8 / 475.1 KB · `/admin/finance/ledger` 147.3 KB · `/admin/blog` 148.7 KB.
+~117 KB gz of that is the shared React + Next.js runtime (two chunks); app code per page is ~20–30 KB gz. (Next 16 no longer prints these sizes in `next build`.)
+
+EXPLAIN (test DB): all checked queries use indexes, no full scans — report bookings (Booking_status_startsAt), verified revenue (Payment_status_*), refunds (LedgerTransaction_type_createdAt → Wallet_type → LedgerEntry_walletId_createdAt), open tickets (Ticket_status_createdAt), registrations (User_createdAt), settlements (Settlement_status), public portfolio/blog/services lists, admin/stylist booking lists, /media lookup (index_merge path/thumbPath), unread notifications. Small test tables make the optimizer pick broader indexes; the new range indexes are there for real volumes.
+
+Backup results on this PC (2026-10-31): main DB `richstyle` → archive OK (57 tables, 39 rows, 0 upload files). Test DB with e2e data → archive OK (57 tables, 463 rows, 16 private + 10 public files, 0.03 MB) → restored in 2.1 s, row counts match, ledger consistent (5 wallets, 7 transactions). Main-DB guard: restore into `richstyle` refused (exit 3).
+
+Tests (owner's PC, 2026-10-31): unit **277/277** (257 old + 20 new: reports 7, backup 5, SEO 4, system 4), `tsc --noEmit` clean, `npm run build` OK,
+e2e **225/225** (new `ops-seo.spec.ts`: reports + CSV + system admin-only, health, OG image, sitemap/robots contents, canonical/OG/heading/alt on all public pages, srcset; reports/system in the layout specs).
+
+## Phase Seven — consent-aware portfolio + blog — DONE (2026-10-31)
 Migration `20261031105438_portfolio_blog`. No finance rule was changed (one robustness fix, see below).
 
 | Area | Status | Notes |
@@ -262,10 +293,11 @@ Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main`
 1. Owner: still open from Phase Five — gateway + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet use, refunds after settlement.
 2. Owner: create ticket categories in `/admin/tickets/categories`; decide on an SMS/email provider for notifications.
 3. Owner: have the portfolio consent text reviewed by a legal adviser (`/admin/portfolio/settings`); create blog categories/tags; add PORTFOLIO + LATEST_POSTS home sections in `/admin/home`.
-4. After approval: **Phase Eight** (per the owner's plan). Not started.
+4. Owner: run once as MariaDB root `GRANT ALL PRIVILEGES ON \`richstyle_restore_test\`.* TO 'richstyle'@'localhost';` then `npm run backup:verify`; schedule `npm run backup` daily (docs/BACKUP.md); keep `.env` secrets in a password manager.
+5. After approval: **Phase Nine** (per the owner's plan). Not started.
 
 ## Decisions still open
-- Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Eight/Nine.
+- Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Nine (deployment); Phase Eight kept everything portable.
 - SMS provider (for password reset, OTP, reminders, phone-number change, notifications) — needed for self-service password reset and SMS notifications.
 - Email provider for notifications (optional).
 - Make admin 2FA mandatory? (currently optional with a banner).
