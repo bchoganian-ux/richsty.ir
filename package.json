@@ -15,7 +15,8 @@
     "db:seed": "prisma db seed",
     "postinstall": "prisma generate",
     "predev": "prisma generate",
-    "prebuild": "prisma generate"
+    "prebuild": "prisma generate",
+    "finance:reconcile": "tsx scripts/finance-reconcile.ts"
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.3.0",

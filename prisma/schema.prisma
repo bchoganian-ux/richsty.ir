@@ -54,6 +54,11 @@ model User {
   bookingHistory     BookingStatusHistory[]
   bookingPhotos      BookingPhoto[]
   cartItems          CartItem[]
+  wallets            Wallet[]
+  ledgerCreated      LedgerTransaction[]
+  payments           Payment[]
+  settlements        Settlement[]          @relation("SettlementStylist")
+  commission         StylistCommission?
   orders             Order[]
   orderHistory       OrderStatusHistory[]
   loginChallenges LoginChallenge[]
@@ -542,6 +547,9 @@ model Booking {
   package            Package?        @relation(fields: [packageId], references: [id], onDelete: Restrict)
   history            BookingStatusHistory[]
   photos             BookingPhoto[]
+  payments           Payment[]
+  ledgerTransactions LedgerTransaction[]
+  settlement         Settlement?
 
   @@index([stylistId, startsAt])
   @@index([customerId, startsAt])
@@ -625,6 +633,8 @@ model Order {
   customer      User                 @relation(fields: [customerId], references: [id], onDelete: Restrict)
   items         OrderItem[]
   history       OrderStatusHistory[]
+  payments      Payment[]
+  ledgerTransactions LedgerTransaction[]
 
   @@index([customerId, createdAt])
   @@index([status, createdAt])
@@ -657,4 +667,164 @@ model OrderStatusHistory {
   actor      User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([orderId, createdAt])
+}
+
+// ---- Phase Five: double-entry ledger, wallets, payments, settlements ----
+
+enum WalletType {
+  CUSTOMER
+  STYLIST
+  SALON_REVENUE // salon income (bookings + shop)
+  GATEWAY_CLEARING // money received through an online gateway (may go negative)
+  CASH_CLEARING // payments recorded manually by an admin (may go negative)
+  PAYOUT_CLEARING // paid out to stylists outside the system
+  REFUND_CLEARING // refunds paid back outside the system
+  ADJUSTMENTS // counterpart of manual admin adjustments (may go negative)
+}
+
+/// One wallet per (type, owner); system wallets have no owner. key = TYPE or TYPE:userId.
+model Wallet {
+  id            String        @id @default(cuid())
+  key           String        @unique @db.VarChar(64)
+  type          WalletType
+  ownerId       String?
+  allowNegative Boolean       @default(false)
+  cachedBalance BigInt        @default(0) // updated in the same DB transaction as its entries
+  createdAt     DateTime      @default(now())
+  owner         User?         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  entries       LedgerEntry[]
+
+  @@index([type])
+}
+
+enum LedgerTxnType {
+  PAYMENT // verified online payment
+  MANUAL_PAYMENT // admin-recorded payment (cash/card at the salon), reason required
+  SETTLEMENT // stylist share of a completed booking
+  PAYOUT // stylist share paid out
+  REFUND
+  ADJUSTMENT // admin correction, reason required
+  REVERSAL
+}
+
+/// Append-only. Never updated or deleted; corrections are new (reversing) transactions.
+model LedgerTransaction {
+  id             String        @id @default(cuid())
+  type           LedgerTxnType
+  idempotencyKey String        @unique @db.VarChar(191)
+  description    String        @db.VarChar(500)
+  createdById    String?
+  bookingId      String?
+  orderId        String?
+  paymentId      String?
+  reversesId     String?       @unique
+  createdAt      DateTime      @default(now())
+  createdBy      User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  booking        Booking?      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  order          Order?        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment        Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  entries        LedgerEntry[]
+
+  @@index([type, createdAt])
+  @@index([createdAt])
+}
+
+/// Signed amount in Rials; the entries of one transaction sum to zero (double entry).
+model LedgerEntry {
+  id            String            @id @default(cuid())
+  transactionId String
+  walletId      String
+  amount        BigInt
+  createdAt     DateTime          @default(now())
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  wallet        Wallet            @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt])
+  @@index([transactionId])
+}
+
+enum OnlinePaymentStatus {
+  INITIATED
+  PENDING
+  VERIFIED
+  FAILED
+  CANCELLED
+}
+
+enum PaymentPurpose {
+  ORDER
+  BOOKING
+}
+
+model Payment {
+  id              String              @id @default(cuid())
+  provider        String              @db.VarChar(32)
+  purpose         PaymentPurpose
+  orderId         String?
+  bookingId       String?
+  customerId      String
+  amountRials     BigInt
+  status          OnlinePaymentStatus @default(INITIATED)
+  authority       String?             @unique @db.VarChar(128) // provider payment reference
+  refId           String?             @db.VarChar(128) // provider receipt id after verification
+  verifiedAt      DateTime?
+  rawCallbackHash String?             @db.VarChar(64) // SHA-256 of the last callback query (no raw data stored)
+  failureReason   String?             @db.VarChar(200)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  order           Order?              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  booking         Booking?            @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  customer        User                @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  ledger          LedgerTransaction[]
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// State of the FAKE test gateway only (never used in production).
+model FakeGatewayPayment {
+  authority   String   @id @db.VarChar(128)
+  amountRials BigInt
+  paid        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+/// Singleton id finance. Rules the owner has not decided stay null/false (feature off).
+model FinanceSetting {
+  id                     String   @id @default("finance") @db.VarChar(16)
+  salonCommissionPercent Int? // salon share of a completed booking; null = settlements disabled
+  refundPolicyText       String?  @db.Text
+  allowStylistWithdrawal Boolean  @default(false)
+  updatedAt              DateTime @updatedAt
+}
+
+/// Per-stylist override of the salon commission percent.
+model StylistCommission {
+  stylistId              String   @id
+  salonCommissionPercent Int
+  updatedAt              DateTime @updatedAt
+  stylist                User     @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+}
+
+enum SettlementStatus {
+  PENDING // stylist share credited to the stylist wallet, not paid out yet
+  PAID
+}
+
+model Settlement {
+  id                     String           @id @default(cuid())
+  bookingId              String           @unique
+  stylistId              String
+  grossRials             BigInt
+  salonCommissionPercent Int
+  commissionRials        BigInt
+  netRials               BigInt
+  status                 SettlementStatus @default(PENDING)
+  payoutReference        String?          @db.VarChar(100)
+  paidAt                 DateTime?
+  createdAt              DateTime         @default(now())
+  booking                Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  stylist                User             @relation("SettlementStylist", fields: [stylistId], references: [id], onDelete: Restrict)
+
+  @@index([stylistId, status])
 }
