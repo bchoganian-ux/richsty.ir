@@ -85,8 +85,6 @@ export function BookingPhotoForm({ id, kind }: { id: string; kind: "BEFORE" | "A
   );
 }
 
-const PAYMENT_LABELS = { UNPAID: "پرداخت‌نشده", PAID: "پرداخت‌شده (ثبت دستی)", REFUND_PENDING: "در انتظار بازپرداخت", REFUNDED: "بازپرداخت‌شده" } as const;
-export { PAYMENT_LABELS };
 
 /** Admin: record a payment made at the salon (UNPAID only). Refunds are handled in the finance section. */
 export function ManualPaymentForm({ id }: { id: string }) {

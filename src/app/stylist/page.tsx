@@ -5,7 +5,6 @@ import { requireRolePage } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
 import { Forbidden } from "@/components/forbidden";
 import { AdminPageHeader } from "@/components/admin/page-header";
-import { EmptyState } from "@/components/dashboard/empty-state";
 import { LinkCard } from "@/components/dashboard/link-card";
 import { FINAL_STATUSES } from "@/lib/booking/state-machine";
 import { toPersianDigits } from "@/lib/format";
@@ -58,7 +57,7 @@ export default async function StylistPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <LinkCard href="/stylist/bookings" icon={CalendarCheck} title="نوبت‌های من" text={`${toPersianDigits(String(open))} نوبت باز، ${toPersianDigits(String(pending))} در انتظار تأیید شما`} testId="overview-bookings" />
           <LinkCard href="/stylist/schedule" icon={CalendarClock} title="برنامه کاری" text="ساعات کاری، استراحت و مرخصی." />
-          <EmptyState icon={Wallet} title="کیف پول و تسویه" text="درآمد، کمیسیون و تسویه‌ها اینجا نمایش داده می‌شود." phase="فازهای بعدی (کیف پول و تسویه)" />
+          <LinkCard href="/stylist/wallet" icon={Wallet} title="کیف پول و تسویه" text="سهم شما از نوبت‌های انجام‌شده و پرداخت‌ها." testId="overview-wallet" />
         </div>
       </div>
     </>

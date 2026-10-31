@@ -129,3 +129,6 @@ export function availableTransitions(from: BookingStatusName, party: Party) {
 export function initialStatus(stylistApprovalRequired: boolean): BookingStatusName {
   return stylistApprovalRequired ? "PENDING_STYLIST_REVIEW" : "AWAITING_APPOINTMENT";
 }
+
+/** Booking payment status labels (shared by server and client components). */
+export const PAYMENT_LABELS = { UNPAID: "پرداخت‌نشده", PAID: "پرداخت‌شده", REFUND_PENDING: "در انتظار بازپرداخت", REFUNDED: "بازپرداخت‌شده" } as const;

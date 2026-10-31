@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { getBookingForViewer } from "@/lib/booking/service";
-import { availableTransitions, STATUS_LABELS, type Party } from "@/lib/booking/state-machine";
+import { availableTransitions, PAYMENT_LABELS, STATUS_LABELS, type Party } from "@/lib/booking/state-machine";
 import { formatJalaliDateTime, toPersianDigits } from "@/lib/format";
 import { formatDuration, formatMoney, type PriceUnitName } from "@/lib/money";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { StatusBadge, whenLabel } from "./booking-list";
-import { BookingPhotoForm, ManualPaymentForm, PAYMENT_LABELS, TransitionButton } from "./booking-forms";
+import { BookingPhotoForm, ManualPaymentForm, TransitionButton } from "./booking-forms";
 import { PayButton } from "@/components/payments/pay-button";
 import { BookingFinancePanel } from "@/components/finance/booking-finance";
 

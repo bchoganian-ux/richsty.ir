@@ -184,9 +184,10 @@ test.describe("booking flows", () => {
     await cancel.getByRole("button", { name: "لغو رزرو" }).click();
     await expect(status(page)).toHaveText("لغوشده");
     await page.goto(`/admin/bookings/${doneId}`);
-    await page.getByTestId("payment-form").getByLabel(/وضعیت پرداخت/).selectOption("PAID");
+    await page.getByTestId("payment-form").getByLabel(/ثبت پرداخت حضوری/).fill("نقدی در سالن");
     await page.getByTestId("payment-form").getByRole("button").click();
-    await expect(page.getByText("وضعیت پرداخت ثبت شد.")).toBeVisible();
+    await expect(page.getByTestId("booking-detail")).toContainText("پرداخت: پرداخت‌شده");
+    await expect(page.getByTestId("payment-form")).toHaveCount(0);
     await context.close();
   });
 

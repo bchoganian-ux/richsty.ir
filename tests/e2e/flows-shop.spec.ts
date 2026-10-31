@@ -60,7 +60,7 @@ test.describe("shop order flow", () => {
     await page.goto("/cart");
     await expect(page.getByTestId("cart-empty")).toBeVisible();
     await page.goto("/account/orders");
-    await expect(page.getByTestId("order-row")).toHaveCount(1);
+    await expect(page.locator(`a[href="/account/orders/${orderId}"]`)).toHaveCount(1);
     await context.close();
   });
 
@@ -85,8 +85,14 @@ test.describe("shop order flow", () => {
     await page.goto("/admin/orders?status=PENDING_PAYMENT");
     await page.getByTestId("order-row").first().click();
     await expect(page).toHaveURL(new RegExp(`/admin/orders/${orderId}$`));
+    const paid = page.getByTestId("order-transition-PAID");
+    await paid.getByRole("button", { name: "ثبت پرداخت (دستی)" }).click();
+    await paid.getByRole("button", { name: "ثبت پرداخت (دستی)" }).click();
+    await expect(paid.getByText("دلیل را وارد کنید.")).toBeVisible(); // reason required for manual payments
+    await paid.getByLabel("دلیل").fill("پرداخت نقدی در سالن");
+    await paid.getByRole("button", { name: "ثبت پرداخت (دستی)" }).click();
+    await expect(page.getByTestId("order-detail").getByTestId("order-status")).toHaveText("پرداخت‌شده");
     for (const [to, label, status] of [
-      ["PAID", "ثبت پرداخت (دستی)", "پرداخت‌شده"],
       ["PROCESSING", "شروع آماده‌سازی", "در حال آماده‌سازی"],
       ["READY_FOR_PICKUP", "آماده تحویل در سالن", "آماده تحویل در سالن"],
       ["DELIVERED", "ثبت تحویل", "تحویل‌شده"],

@@ -7,8 +7,6 @@ import { getRequestMeta } from "@/lib/auth/current-user";
 import type { FormState } from "@/lib/form";
 import { logger } from "@/lib/logger";
 import { rateLimit } from "@/lib/rate-limit";
-import { getGateway } from "./gateway";
-import { fakeMarkPaid } from "./providers/fake";
 import { PaymentError, startPayment } from "./service";
 
 /** Customer starts an online payment for their own order/booking; amount comes from the DB. */
@@ -27,13 +25,4 @@ export async function startPaymentAction(_p: FormState, fd: FormData): Promise<F
     return { error: "اتصال به درگاه انجام نشد. دوباره تلاش کنید." };
   }
   redirect(url);
-}
-
-/** FAKE gateway page buttons (tests/dev only). Paying marks the provider-side record; the callback still verifies. */
-export async function fakeGatewayAction(fd: FormData): Promise<void> {
-  if (getGateway()?.name !== "fake") redirect("/");
-  const authority = String(fd.get("authority") ?? "").slice(0, 128);
-  const pay = fd.get("outcome") === "pay";
-  if (pay) await fakeMarkPaid(authority);
-  redirect(`/payments/callback?authority=${encodeURIComponent(authority)}&status=${pay ? "OK" : "NOK"}`);
 }

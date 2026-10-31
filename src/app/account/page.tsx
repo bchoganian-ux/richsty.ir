@@ -24,7 +24,7 @@ export default async function AccountPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <LinkCard href="/account/bookings" icon={CalendarCheck} title="نوبت‌های من" text={open ? `${toPersianDigits(String(open))} نوبت باز` : "نوبت بازی ندارید. از «رزرو نوبت» وقت بگیرید."} testId="overview-bookings" />
         <LinkCard href="/account/orders" icon={ShoppingBag} title="سفارش‌های من" text={orders ? `${toPersianDigits(String(orders))} سفارش در جریان` : "سفارش در جریانی ندارید."} testId="overview-orders" />
-        <EmptyState icon={Wallet} title="کیف پول" text="موجودی و تراکنش‌های کیف پول اینجا نمایش داده می‌شود." phase="فازهای بعدی (کیف پول و پرداخت)" />
+        <LinkCard href="/account/wallet" icon={Wallet} title="کیف پول و پرداخت‌ها" text="موجودی کیف پول، تراکنش‌ها و پرداخت‌های آنلاین." testId="overview-wallet" />
         <EmptyState icon={LifeBuoy} title="تیکت‌های پشتیبانی" text="درخواست‌های پشتیبانی و پاسخ‌ها اینجا نمایش داده می‌شود." phase="فازهای بعدی (پشتیبانی)" />
       </div>
     </>

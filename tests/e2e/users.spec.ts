@@ -58,7 +58,7 @@ test.describe("admin user management", () => {
     await expect(p).toHaveURL(/\/stylist$/);
     await expect(p.getByTestId("dashboard-title")).toHaveText("داشبورد آرایشگر");
     await expect(p.getByTestId("dashboard-nav")).toBeVisible();
-    await expect(p.getByTestId("empty-state").first()).toBeVisible();
+    await expect(p.getByTestId("overview-wallet")).toBeVisible();
     await ctx.close();
   });
 
