@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { horizontalOverflow } from "./helpers";
 
 // Runs in both the desktop and the mobile (Pixel 7) projects.
-for (const path of ["/", "/about", "/team", "/contact", "/services", "/packages", "/shop"]) {
+for (const path of ["/", "/about", "/team", "/contact", "/services", "/packages", "/shop", "/portfolio", "/blog"]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`${path} in ${scheme} theme: one h1, no horizontal scroll`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });

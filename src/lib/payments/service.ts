@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { FINANCE_TX, postInTx } from "@/lib/finance/ledger";
+import { financeTransaction, postInTx } from "@/lib/finance/ledger";
 import { getGateway, siteBaseUrl, type PaymentGateway } from "./gateway";
 import { notify } from "@/lib/notifications/service";
 
@@ -78,7 +78,7 @@ export async function handleCallback(query: Record<string, string>, gateway: Pay
 
   const v = await gateway.verify({ authority, amountRials: p.amountRials });
   const ok = v.ok && v.amountRials === p.amountRials;
-  const result = await db.$transaction(async (tx) => {
+  const result = await financeTransaction(async (tx) => {
     const rows = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM Payment WHERE id = ${p.id} FOR UPDATE`;
     if (rows[0]?.status !== "PENDING") return rows[0]?.status === "VERIFIED" ? "already" : "failed";
     if (!ok) {
@@ -115,7 +115,7 @@ export async function handleCallback(query: Record<string, string>, gateway: Pay
       link: p.orderId ? `/account/orders/${p.orderId}` : `/account/bookings/${p.bookingId}`,
     });
     return "verified";
-  }, FINANCE_TX);
+  });
   await audit({
     action: result === "verified" ? "payment.verified" : "payment.failed",
     targetType: "Payment",

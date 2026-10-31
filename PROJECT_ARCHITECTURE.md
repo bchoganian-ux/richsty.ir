@@ -129,6 +129,23 @@ in sections 2–9 apply to both.
   Links pass `safeLink` (relative same-site path). `channels.ts` holds disabled SMS/email adapters. Header bell
   (`components/layout/notification-bell.tsx`) polls `/notifications/count` on navigation and every 60 s.
 
+### Implemented in Phase Seven (consent-aware portfolio + blog)
+- Models (migration `20261031105438_portfolio_blog`): `PortfolioConsent` (bookingId, customerId, scope, faceVisible,
+  textVersion, ipHash, grantedAt, withdrawnAt), `ConsentText` (versioned), `PortfolioSetting` (autoPublish default off),
+  `PortfolioEntry` (source AUTO|MANUAL, bookingId unique, private before/after upload ids, public copy ids,
+  manualDeclaration, status DRAFT|PUBLISHED|UNPUBLISHED|WITHDRAWN), `BlogCategory`, `BlogTag`, `BlogPost`, `BlogPostTag`.
+- `src/lib/portfolio/service.ts`: one active consent per booking (a new choice withdraws the old one). Draft on COMPLETED
+  (`createDraftSafely`, called after settlement in the booking service). Publish: check blocker → `makePublicCopy`
+  (sharp re-encode to a new PUBLIC upload) → READ COMMITTED transaction locks the Booking row, re-checks consent, sets
+  PUBLISHED; on failure the new copies are deleted. Withdrawal/lower scope: in the same transaction the entry is taken
+  down (public ids cleared, WITHDRAWN); files removed after commit via `deleteUploadIfUnused`.
+- Public reads (`queries.ts`) use an explicit `select` → `toPublic` whitelist (service name, category, date, public
+  description, published team name, public image URLs). Private originals only via `/admin/portfolio/original/[id]`.
+- Blog (`src/lib/blog/service.ts`): Zod schemas, slug rules shared with the catalog, existing safe Markdown renderer;
+  public queries filter `status: PUBLISHED`; JSON-LD is serialized with `<` escaped.
+- Finance: `financeTransaction(fn)` in `ledger.ts` wraps finance transactions (READ COMMITTED) and retries on Prisma
+  P2034 (deadlock/write conflict) up to 4 attempts; external calls (gateway verify) stay outside the transaction.
+
 ## 2. Modules
 Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
 Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,

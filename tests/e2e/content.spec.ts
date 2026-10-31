@@ -69,7 +69,7 @@ test.describe("admin content management", () => {
     await form.getByLabel("عنوان", { exact: true }).fill("بخش آزمایشی");
     await form.getByLabel("متن (اختیاری)").fill("متن بخش آزمایشی");
     await form.getByRole("button", { name: "افزودن" }).click();
-    await expect(page.getByTestId("home-section-row")).toHaveCount(5);
+    await expect(page.getByTestId("home-section-row")).toHaveCount(7); // 6 seeded (incl. PORTFOLIO, LATEST_POSTS) + the new one
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 2, name: "بخش آزمایشی" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);

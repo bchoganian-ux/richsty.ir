@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { FINANCE_TX, LedgerError, postInTx, reverseInTx, type Tx } from "./ledger";
+import { financeTransaction, LedgerError, postInTx, reverseInTx, type Tx } from "./ledger";
 import { checkOrderTransition, type OrderStatusName } from "@/lib/shop/order-state";
 import { notify } from "@/lib/notifications/service";
 import { formatMoney } from "@/lib/money";
@@ -75,7 +75,7 @@ async function paidIntoSalon(tx: Tx, where: { bookingId?: string; orderId?: stri
  * Returns null when not applicable (rules not configured, not paid, not completed).
  */
 export async function settleBooking(bookingId: string, actorId: string | null = null) {
-  const s = await db.$transaction(async (tx) => {
+  const s = await financeTransaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: string; stylistId: string; status: string; paymentStatus: string }[]>`SELECT id, stylistId, status, paymentStatus FROM Booking WHERE id = ${bookingId} FOR UPDATE`;
     const b = rows[0];
     if (!b || b.status !== "COMPLETED" || b.paymentStatus !== "PAID") return null;
@@ -101,7 +101,7 @@ export async function settleBooking(bookingId: string, actorId: string | null = 
       });
     await notify(tx, { userId: b.stylistId, type: "settlement.created", title: "سهم شما از یک نوبت ثبت شد", body: `مبلغ: ${formatMoney(net)}`, link: "/stylist/wallet" });
     return { settlement, created: true };
-  }, FINANCE_TX);
+  });
   if (s?.created)
     await audit({ action: "finance.settlement_created", actorId, targetType: "Settlement", targetId: s.settlement.id, meta: { bookingId, net: s.settlement.netRials.toString() } });
   return s?.settlement ?? null;
@@ -120,7 +120,7 @@ export async function settleBookingSafely(bookingId: string) {
 export async function markSettlementPaid(id: string, reference: string, actor: Actor) {
   adminOnly(actor);
   if (!reference.trim()) throw new FinanceError("شماره پیگیری یا توضیح پرداخت را وارد کنید.");
-  const changed = await db.$transaction(async (tx) => {
+  const changed = await financeTransaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: string; status: string; stylistId: string; netRials: bigint }[]>`SELECT id, status, stylistId, netRials FROM Settlement WHERE id = ${id} FOR UPDATE`;
     const s = rows[0];
     if (!s) throw new FinanceError("تسویه پیدا نشد.");
@@ -140,7 +140,7 @@ export async function markSettlementPaid(id: string, reference: string, actor: A
     await tx.settlement.update({ where: { id }, data: { status: "PAID", payoutReference: reference.trim().slice(0, 100), paidAt: new Date() } });
     await notify(tx, { userId: s.stylistId, type: "settlement.paid", title: "سهم شما پرداخت شد", body: `مبلغ: ${formatMoney(net)}`, link: "/stylist/wallet" });
     return true;
-  }, FINANCE_TX);
+  });
   if (changed) await audit({ action: "finance.settlement_paid", actorId: actor.id, targetType: "Settlement", targetId: id, ip: actor.ip, meta: { reference } });
 }
 
@@ -166,7 +166,7 @@ export async function startBookingRefund(bookingId: string, reason: string, acto
  */
 export async function completeRefund(target: { kind: "order" | "booking"; id: string }, destination: RefundDestination, note: string, actor: Actor) {
   adminOnly(actor);
-  const done = await db.$transaction(async (tx) => {
+  const done = await financeTransaction(async (tx) => {
     let customerId: string;
     if (target.kind === "order") {
       const rows = await tx.$queryRaw<{ status: OrderStatusName; customerId: string; fulfillment: "PICKUP" | "DELIVERY" }[]>`SELECT status, customerId, fulfillment FROM \`Order\` WHERE id = ${target.id} FOR UPDATE`;
@@ -212,7 +212,7 @@ export async function completeRefund(target: { kind: "order" | "booking"; id: st
       await tx.booking.update({ where: { id: target.id }, data: { paymentStatus: "REFUNDED" } });
     }
     return true;
-  }, FINANCE_TX);
+  });
   if (done) await audit({ action: "finance.refund_completed", actorId: actor.id, targetType: target.kind === "order" ? "Order" : "Booking", targetId: target.id, ip: actor.ip, meta: { destination, note } });
   return done;
 }
@@ -228,7 +228,7 @@ export async function adjustWallet(input: { ownerId: string; walletType: "CUSTOM
   const owner = await db.user.findFirst({ where: { id: input.ownerId, role: input.walletType }, select: { id: true } });
   if (!owner) throw new FinanceError("کاربر با این نقش پیدا نشد.");
   try {
-    const r = await db.$transaction(
+    const r = await financeTransaction(
       (tx) =>
         postInTx(tx, {
           type: "ADJUSTMENT",
@@ -239,8 +239,7 @@ export async function adjustWallet(input: { ownerId: string; walletType: "CUSTOM
             { wallet: { type: "ADJUSTMENTS" }, amount: -input.amount },
           ],
           createdById: actor.id,
-        }),
-      FINANCE_TX,
+        })
     );
     if (r.created) await audit({ action: "finance.adjustment", actorId: actor.id, targetType: "Wallet", targetId: `${input.walletType}:${input.ownerId}`, ip: actor.ip, meta: { amount: input.amount.toString(), reason: input.reason } });
     return r;
@@ -255,7 +254,7 @@ export async function reverseTransaction(transactionId: string, reason: string, 
   adminOnly(actor);
   if (reason.trim().length < 5) throw new FinanceError("دلیل برگشت را کامل بنویسید.");
   try {
-    const r = await db.$transaction((tx) => reverseInTx(tx, transactionId, reason.trim(), actor.id), FINANCE_TX);
+    const r = await financeTransaction((tx) => reverseInTx(tx, transactionId, reason.trim(), actor.id));
     if (r.created) await audit({ action: "finance.adjustment", actorId: actor.id, targetType: "LedgerTransaction", targetId: transactionId, ip: actor.ip, meta: { reversal: true, reason } });
     return r;
   } catch (e) {

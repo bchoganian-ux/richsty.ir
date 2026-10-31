@@ -13,6 +13,22 @@ export class LedgerError extends Error {}
 export type Tx = Prisma.TransactionClient;
 export const FINANCE_TX = { maxWait: 15_000, timeout: 20_000, isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
 
+/**
+ * Runs a finance transaction. MariaDB may abort one of several parallel transactions with a deadlock
+ * (e.g. two first-time inserts of the same wallet); Prisma reports it as P2034 and the whole
+ * transaction is rolled back, so it is retried a few times. Idempotency keys are re-checked inside.
+ */
+export async function financeTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await db.$transaction(fn, FINANCE_TX);
+    } catch (e) {
+      if (attempt >= 4 || !(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== "P2034") throw e;
+      await new Promise((r) => setTimeout(r, 20 * attempt + Math.floor(Math.random() * 30)));
+    }
+  }
+}
+
 /** System wallets (no owner). Those that may go negative represent money outside the system. */
 export const SYSTEM_WALLETS: Record<Exclude<WalletType, "CUSTOMER" | "STYLIST">, { allowNegative: boolean }> = {
   SALON_REVENUE: { allowNegative: false },
@@ -104,7 +120,7 @@ export async function postInTx(tx: Tx, input: PostInput) {
 
 /** Posts in its own transaction. */
 export function post(input: PostInput) {
-  return db.$transaction((tx) => postInTx(tx, input), FINANCE_TX);
+  return financeTransaction((tx) => postInTx(tx, input));
 }
 
 /** Reverses a transaction once (key "reverse:<id>"): same wallets, opposite amounts. */

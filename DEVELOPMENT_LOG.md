@@ -55,3 +55,8 @@
 ## 2026-10-31 — Phase Six (support tickets + notifications)
 - Owner approved Phase Six. Migration `support`; ticket permission matrix + service (routing by booking stylist, internal notes, attachments, events, archive-only retention), customer/stylist/admin ticket pages, ticket categories; in-transaction notifications for booking/order/payment/refund/settlement/ticket events, header bell + notifications page; disabled SMS/email channel adapters. Finance rules unchanged (decisions still open).
 - Results: unit 245/245, tsc clean, build OK, e2e 197/197. Commits per block + final "Phase 6: support tickets and notifications". Phase Seven not started.
+
+## 2026-10-31 — Phase Seven (consent-aware portfolio + blog)
+- Owner approved Phase Seven. Migration `portfolio_blog`; versioned consent with opt-in/withdraw + audit, auto drafts on completion, publish with consent re-check and re-encoded public copies, withdrawal takedown, manual entries with declaration, admin portfolio/settings pages, public /portfolio + detail slider, home carousel + latest posts, blog (taxonomy, posts, public list/detail with JSON-LD, sitemap).
+- Fixed along the way: blog public query had an out-of-range date filter; auto-publish used a fake "system" uploader id (actor now nullable); intermittent unit failure traced to a MariaDB deadlock on parallel first-time wallet creation → finance transactions retry on P2034.
+- Results: unit 256/256 (4 consecutive green runs), tsc clean, build OK, e2e 215/215. Commits per block + final "Phase 7: consent-aware portfolio and blog". Phase Eight not started.

@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-10-30 · Current phase: **Phase Six (support tickets + notifications) — done, awaiting owner approval**. Next: Phase Seven (not started; needs approval). Phase Five finance decisions are still open (see below).
+Last updated: 2026-10-31 · Current phase: **Phase Seven (consent-aware portfolio + blog) — done, awaiting owner approval**. Next: Phase Eight (not started; needs approval). Phase Five finance decisions are still open (see below).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -22,7 +22,8 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 - Phase Three (users, roles, dashboards, admin 2FA) — 2026-10-30.
 - Phase Four (catalog, scheduling + booking, shop orders) — 2026-10-30.
 - Phase Five (payments, wallets, ledger; rules pending) — 2026-10-31 (finance decisions still open).
-- Phase Six (support tickets + in-app notifications) — 2026-10-31, pending approval.
+- Phase Six (support tickets + in-app notifications) — 2026-10-31.
+- Phase Seven (consent-aware portfolio + blog) — 2026-10-31, pending approval.
 
 ## Phase 2A — CMS settings + menus — DONE (2026-10-30)
 | Area | Status | Notes |
@@ -41,7 +42,29 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
-## Phase Six — support tickets + notifications — DONE (2026-10-31), awaiting owner approval
+## Phase Seven — consent-aware portfolio + blog — DONE (2026-10-31), awaiting owner approval
+Migration `20261031105438_portfolio_blog`. No finance rule was changed (one robustness fix, see below).
+
+| Area | Status | Notes |
+|---|---|---|
+| Consent | Implemented + tested | `PortfolioConsent` per booking: scope INTERNAL_ONLY / CUSTOMER_VISIBLE / PUBLIC_PORTFOLIO, face-visible flag, consent text version, hashed IP, granted/withdrawn time. Only the booking's own customer can set it (IDOR-checked). Opt-in: nothing selected by default (booking form checkbox unchecked). Withdraw any time. Every grant/withdrawal audited |
+| Consent text | Implemented + tested | admin-editable in `/admin/portfolio/settings`; each change = new version; consents store the version they agreed to. Default text is a SAMPLE — needs legal review |
+| Auto drafts | Implemented + tested | booking → COMPLETED with ≥1 BEFORE and ≥1 AFTER photo creates one DRAFT entry (unique per booking, idempotent, failure never blocks completion) |
+| Publish | Implemented + tested | needs active PUBLIC_PORTFOLIO consent AND admin action (auto-publish setting, default OFF). Public copies are re-encoded (new names, no metadata) only at publish; consent re-checked under a booking row lock |
+| Withdrawal | Implemented + tested | withdrawal or lowered scope → entry unpublished immediately, public copies deleted (URL → 404), entry kept as WITHDRAWN (record) |
+| Manual entries | Implemented + tested | admin upload of before/after with a required consent checkbox + written declaration (stored, audited) |
+| Admin portfolio | Implemented + tested | `/admin/portfolio` list/filter by status, why-not-publishable reason, edit, publish/unpublish, delete; private originals shown to admins only |
+| Public portfolio | Implemented + tested | `/portfolio` grid (category filter, pagination), `/portfolio/[id]` keyboard-accessible before/after slider. Explicit field whitelist: no customer name, phone, booking id or notes |
+| Home carousel | Implemented + tested | prev/next, swipe, pause on hover/focus, no autoplay with reduced motion; home "latest posts" section |
+| Blog | Implemented + tested | categories, tags, posts (safe Markdown renderer, HTML shown as text), admin CRUD + publish/unpublish, `/blog` (pagination, category/tag filter, search), `/blog/[slug]` with OG + JSON-LD Article; sitemap lists published posts only |
+| Finance robustness | Implemented + tested | found by repeated test runs: parallel first-time wallet creation could hit a MariaDB deadlock (P2034) and fail a duplicate request. Finance transactions now retry on P2034 only (`financeTransaction`); idempotency keys are re-checked inside, rules unchanged |
+
+Tests (owner's PC, 2026-10-31): unit **256/256** (245 old + 11 portfolio/blog; suite run 4× green after the retry fix), `tsc --noEmit` clean, `npm run build` OK,
+e2e **215/215** (new `flows-portfolio.spec.ts`: no-consent draft not publishable, consent → publish → public without customer data, private photo URL 404, withdrawal → removed + image 404, manual entry declaration, carousel controls + reduced motion, blog draft/publish/unpublish + XSS + JSON-LD + sitemap, role gating; portfolio/blog pages added to the layout/theme/mobile specs).
+
+On the existing install, add the PORTFOLIO and LATEST_POSTS home sections in `/admin/home` (seed adds them only on fresh installs).
+
+## Phase Six — support tickets + notifications — DONE (2026-10-31)
 Migration `20261031102925_support`. No finance rule was changed.
 
 | Area | Status | Notes |
@@ -238,7 +261,8 @@ Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main`
 ## Next recommended action
 1. Owner: still open from Phase Five — gateway + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet use, refunds after settlement.
 2. Owner: create ticket categories in `/admin/tickets/categories`; decide on an SMS/email provider for notifications.
-3. After approval: **Phase Seven** (per the owner's plan). Not started.
+3. Owner: have the portfolio consent text reviewed by a legal adviser (`/admin/portfolio/settings`); create blog categories/tags; add PORTFOLIO + LATEST_POSTS home sections in `/admin/home`.
+4. After approval: **Phase Eight** (per the owner's plan). Not started.
 
 ## Decisions still open
 - Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Eight/Nine.
@@ -247,5 +271,5 @@ Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main`
 - Make admin 2FA mandatory? (currently optional with a banner).
 - Booking defaults (see Phase Four list); late-cancel / no-show fees (none charged now); shipping fee and delivery area for shop orders.
 - Payment gateway choice + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet usage (see Phase Five).
-- Real business texts, legal texts and trust badges (owner).
+- Real business texts, legal texts and trust badges (owner); legal review of the portfolio consent text.
 - Later: payment gateway, commission rates, cancellation/no-show/refund rules, wallet rules, legal texts, real trust badges.
