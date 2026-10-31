@@ -137,8 +137,11 @@ in sections 2–9 apply to both.
 - `src/lib/portfolio/service.ts`: one active consent per booking (a new choice withdraws the old one). Draft on COMPLETED
   (`createDraftSafely`, called after settlement in the booking service). Publish: check blocker → `makePublicCopy`
   (sharp re-encode to a new PUBLIC upload) → READ COMMITTED transaction locks the Booking row, re-checks consent, sets
-  PUBLISHED; on failure the new copies are deleted. Withdrawal/lower scope: in the same transaction the entry is taken
-  down (public ids cleared, WITHDRAWN); files removed after commit via `deleteUploadIfUnused`.
+  PUBLISHED; on failure the new copies are deleted. Withdrawal/lower scope/admin unpublish never delete: in the same
+  transaction the entry is taken down and its public copies' Upload rows become PRIVATE (so `/media` 404s at once);
+  after commit `moveUploadFiles` moves the files to the private folder. Republish re-uses the kept copies (files moved
+  back first, rows set PUBLIC inside the locked transaction). A new consent turns WITHDRAWN back into UNPUBLISHED.
+  `/media` sends `private, max-age=60` for portfolio copies (revocable), long immutable cache for other images.
 - Public reads (`queries.ts`) use an explicit `select` → `toPublic` whitelist (service name, category, date, public
   description, published team name, public image URLs). Private originals only via `/admin/portfolio/original/[id]`.
 - Blog (`src/lib/blog/service.ts`): Zod schemas, slug rules shared with the catalog, existing safe Markdown renderer;

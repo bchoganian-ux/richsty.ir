@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { db } from "@/lib/db";
@@ -82,16 +82,42 @@ export async function deleteUploadIfUnused(id: string | null | undefined, actor:
   await audit({ action: "upload.deleted", actorId: actor.id, targetType: "Upload", targetId: id, ip: actor.ip });
 }
 
+/**
+ * Moves an upload's files into the folder of `to` (no-op for files already there). Used to hide/show revocable
+ * public copies (portfolio) without deleting them. The DB row's visibility is what decides serving.
+ */
+export async function moveUploadFiles(ids: string[], to: "PUBLIC" | "PRIVATE") {
+  const from = to === "PUBLIC" ? privateUploadDir() : publicUploadDir();
+  const dest = dirFor(to);
+  await mkdir(dest, { recursive: true });
+  const rows = await db.upload.findMany({ where: { id: { in: ids } }, select: { path: true, thumbPath: true } });
+  for (const r of rows)
+    for (const f of [r.path, r.thumbPath])
+      if (f && isSafeMediaName(f))
+        await rename(path.join(from, f), path.join(dest, f)).catch((e: NodeJS.ErrnoException) => {
+          if (e.code !== "ENOENT") throw e; // already moved
+        });
+}
+
 /** File bytes for a PUBLIC upload, or null (unknown name, private, missing, or unsafe path). */
 export async function readPublicMedia(name: string): Promise<Buffer | null> {
+  return (await readPublicMediaWithPolicy(name))?.data ?? null;
+}
+
+/** Like readPublicMedia; `revocable` = portfolio copy that may be withdrawn (must not be cached for long). */
+export async function readPublicMediaWithPolicy(name: string): Promise<{ data: Buffer; revocable: boolean } | null> {
   if (!isSafeMediaName(name)) return null;
-  const row = await db.upload.findFirst({ where: { OR: [{ path: name }, { thumbPath: name }], visibility: "PUBLIC" }, select: { id: true } });
+  const row = await db.upload.findFirst({
+    where: { OR: [{ path: name }, { thumbPath: name }], visibility: "PUBLIC" },
+    select: { id: true, _count: { select: { portfolioPubBefore: true, portfolioPubAfter: true } } },
+  });
   if (!row) return null;
+  const revocable = row._count.portfolioPubBefore + row._count.portfolioPubAfter > 0;
   const dir = publicUploadDir();
   const full = path.resolve(dir, name);
   if (path.dirname(full) !== dir) return null;
   try {
-    return await readFile(full);
+    return { data: await readFile(full), revocable };
   } catch {
     return null;
   }

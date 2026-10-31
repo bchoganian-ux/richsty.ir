@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { deleteUploadIfUnused, makePublicCopy, saveImageUpload } from "@/lib/uploads/service";
+import { deleteUploadIfUnused, makePublicCopy, moveUploadFiles, saveImageUpload } from "@/lib/uploads/service";
 import { hashIp } from "@/lib/cms/content-service";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -61,7 +61,11 @@ export async function activeConsent(bookingId: string, client: Tx | typeof db = 
   return client.portfolioConsent.findFirst({ where: { bookingId, withdrawnAt: null }, orderBy: { grantedAt: "desc" } });
 }
 
-/** Unpublishes all entries of a booking inside `tx`; returns public upload ids to delete after commit. */
+/**
+ * Unpublishes all entries of a booking inside `tx`. Nothing is deleted: the entry and its public copies are kept,
+ * the copies' rows are switched to PRIVATE in the same transaction (so /media returns 404 at once), and their
+ * files are moved out of the public folder after commit (`hideFiles`). Returns the copy ids to move.
+ */
 async function takeDown(tx: Tx, bookingId: string, status: "WITHDRAWN" | "UNPUBLISHED") {
   const entries = await tx.portfolioEntry.findMany({ where: { bookingId, status: { not: "WITHDRAWN" } } });
   const files: string[] = [];
@@ -69,9 +73,15 @@ async function takeDown(tx: Tx, bookingId: string, status: "WITHDRAWN" | "UNPUBL
     if (e.publicBeforeId) files.push(e.publicBeforeId);
     if (e.publicAfterId) files.push(e.publicAfterId);
     const next = status === "WITHDRAWN" ? "WITHDRAWN" : e.status === "PUBLISHED" ? "UNPUBLISHED" : e.status;
-    await tx.portfolioEntry.update({ where: { id: e.id }, data: { status: next, publicBeforeId: null, publicAfterId: null, publishedAt: null } });
+    await tx.portfolioEntry.update({ where: { id: e.id }, data: { status: next, publishedAt: null } });
   }
+  if (files.length) await tx.upload.updateMany({ where: { id: { in: files } }, data: { visibility: "PRIVATE" } });
   return { files, entries: entries.map((e) => e.id) };
+}
+
+/** Moves hidden copies' files out of the public folder (their rows are already PRIVATE). */
+async function hideFiles(ids: string[]) {
+  if (ids.length) await moveUploadFiles(ids, "PRIVATE");
 }
 
 async function removeFiles(ids: string[], actor: { id: string | null; ip?: string | null }) {
@@ -89,18 +99,20 @@ export async function setConsent(bookingId: string, input: { scope: ConsentScope
     const now = new Date();
     await tx.portfolioConsent.updateMany({ where: { bookingId, withdrawnAt: null }, data: { withdrawnAt: now } });
     const c = await tx.portfolioConsent.create({ data: { customerId: actor.id, bookingId, scope: input.scope, allowFaceVisible: input.allowFaceVisible, textVersion: text.version, ipHash: hashIp(actor.ip) } });
+    // A new consent after a withdrawal brings the kept entry back (unpublished); publishing still needs PUBLIC + admin.
+    await tx.portfolioEntry.updateMany({ where: { bookingId, status: "WITHDRAWN" }, data: { status: "UNPUBLISHED" } });
     // Anything below PUBLIC_PORTFOLIO takes published entries down at once.
     const down = input.scope === "PUBLIC_PORTFOLIO" ? { files: [], entries: [] } : await takeDown(tx, bookingId, "UNPUBLISHED");
     await tx.portfolioEntry.updateMany({ where: { bookingId, status: { not: "WITHDRAWN" } }, data: { consentId: c.id } });
     return { c, down };
   }, TX);
-  await removeFiles(r.down.files, actor);
+  await hideFiles(r.down.files);
   await audit({ action: "consent.granted", actorId: actor.id, targetType: "Booking", targetId: bookingId, ip: actor.ip, meta: { scope: input.scope, allowFaceVisible: input.allowFaceVisible, textVersion: text.version } });
   if (input.scope === "PUBLIC_PORTFOLIO") await maybeAutoPublish(bookingId);
   return r.c;
 }
 
-/** Customer withdraws consent: entries are taken down in the same transaction and marked WITHDRAWN; public copies deleted. */
+/** Customer withdraws consent: entries are taken down in the same transaction and marked WITHDRAWN; nothing is deleted. */
 export async function withdrawConsent(bookingId: string, actor: Actor) {
   if (actor.role !== "CUSTOMER") throw new PortfolioError("فقط مشتری همان نوبت.");
   const b = await db.booking.findFirst({ where: { id: bookingId, customerId: actor.id }, select: { id: true } });
@@ -111,7 +123,7 @@ export async function withdrawConsent(bookingId: string, actor: Actor) {
     const down = await takeDown(tx, bookingId, "WITHDRAWN");
     return { n: n.count, down };
   }, TX);
-  await removeFiles(r.down.files, actor);
+  await hideFiles(r.down.files);
   if (r.n) await audit({ action: "consent.withdrawn", actorId: actor.id, targetType: "Booking", targetId: bookingId, ip: actor.ip, meta: { entries: r.down.entries.length } });
   return r.n > 0;
 }
@@ -193,7 +205,10 @@ export async function publishBlocker(e: { source: string; status: string; bookin
   return null;
 }
 
-/** Admin approval (actor) or auto-publish (null). Makes public copies, then re-checks consent under a lock. */
+/**
+ * Admin approval (actor) or auto-publish (null). Re-uses the kept (hidden) public copies when the entry has them,
+ * otherwise makes new ones; then re-checks consent under a lock and switches the copies to PUBLIC.
+ */
 export async function publishEntry(id: string, actor: Actor | null) {
   if (actor && actor.role !== "SUPER_ADMIN") throw new PortfolioError("فقط مدیر.");
   const e = await db.portfolioEntry.findUnique({ where: { id } });
@@ -202,17 +217,23 @@ export async function publishEntry(id: string, actor: Actor | null) {
   const blocked = await publishBlocker(e);
   if (blocked) throw new PortfolioError(blocked);
   const sys = { id: actor?.id ?? null, ip: actor?.ip ?? null }; // auto-publish has no human actor
-  const pubBefore = await makePublicCopy(e.beforeUploadId, `${e.serviceName} – قبل`, sys);
-  const pubAfter = await makePublicCopy(e.afterUploadId, `${e.serviceName} – بعد`, sys);
+  const reuse = !!(e.publicBeforeId && e.publicAfterId);
+  const pubBefore = reuse ? e.publicBeforeId! : (await makePublicCopy(e.beforeUploadId, `${e.serviceName} – قبل`, sys)).id;
+  const pubAfter = reuse ? e.publicAfterId! : (await makePublicCopy(e.afterUploadId, `${e.serviceName} – بعد`, sys)).id;
+  const copies = [pubBefore, pubAfter];
+  // Files go back to the public folder first; they are served only once the rows are PUBLIC (in the transaction).
+  if (reuse) await moveUploadFiles(copies, "PUBLIC");
   const ok = await db.$transaction(async (tx) => {
     if (e.bookingId) await tx.$queryRaw`SELECT id FROM Booking WHERE id = ${e.bookingId} FOR UPDATE`; // serialise with consent changes
     const cur = await tx.portfolioEntry.findUniqueOrThrow({ where: { id } });
     if (cur.status === "PUBLISHED" || (await publishBlocker(cur, tx))) return false;
-    await tx.portfolioEntry.update({ where: { id }, data: { status: "PUBLISHED", publicBeforeId: pubBefore.id, publicAfterId: pubAfter.id, publishedAt: new Date(), publishedById: actor?.id ?? null } });
+    await tx.upload.updateMany({ where: { id: { in: copies } }, data: { visibility: "PUBLIC" } });
+    await tx.portfolioEntry.update({ where: { id }, data: { status: "PUBLISHED", publicBeforeId: pubBefore, publicAfterId: pubAfter, publishedAt: new Date(), publishedById: actor?.id ?? null } });
     return true;
   }, TX);
   if (!ok) {
-    await removeFiles([pubBefore.id, pubAfter.id], sys);
+    if (reuse) await hideFiles(copies);
+    else await removeFiles(copies, sys);
     const again = await db.portfolioEntry.findUniqueOrThrow({ where: { id } });
     if (again.status === "PUBLISHED") return false;
     throw new PortfolioError((await publishBlocker(again)) ?? "انتشار انجام نشد.");
@@ -226,11 +247,13 @@ export async function unpublishEntry(id: string, actor: Actor) {
   const files = await db.$transaction(async (tx) => {
     const e = await tx.portfolioEntry.findUnique({ where: { id } });
     if (!e || e.status !== "PUBLISHED") return null;
-    await tx.portfolioEntry.update({ where: { id }, data: { status: "UNPUBLISHED", publicBeforeId: null, publicAfterId: null, publishedAt: null } });
-    return [e.publicBeforeId, e.publicAfterId].filter((x): x is string => !!x);
+    await tx.portfolioEntry.update({ where: { id }, data: { status: "UNPUBLISHED", publishedAt: null } });
+    const ids = [e.publicBeforeId, e.publicAfterId].filter((x): x is string => !!x);
+    if (ids.length) await tx.upload.updateMany({ where: { id: { in: ids } }, data: { visibility: "PRIVATE" } });
+    return ids;
   }, TX);
   if (!files) return false;
-  await removeFiles(files, actor);
+  await hideFiles(files);
   await audit({ action: "portfolio.unpublished", actorId: actor.id, targetType: "PortfolioEntry", targetId: id, ip: actor.ip });
   return true;
 }

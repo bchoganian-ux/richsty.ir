@@ -11,7 +11,7 @@ process.env.UPLOAD_DIR = uploadDir;
 
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
-import { publicUploadDir, readPublicMedia, saveImageUpload } from "@/lib/uploads/service";
+import { privateUploadDir, publicUploadDir, readPublicMedia, saveImageUpload } from "@/lib/uploads/service";
 import * as pf from "@/lib/portfolio/service";
 import { getPublicPortfolioItem, listPublicPortfolio } from "@/lib/portfolio/queries";
 import * as blog from "@/lib/blog/service";
@@ -84,23 +84,55 @@ describe("consent gating", () => {
     expect(await getPublicPortfolioItem(e.id)).not.toBeNull();
   });
 
-  it("withdrawal unpublishes immediately, deletes public files, keeps the record; cannot be republished", async () => {
+  it("withdrawal unpublishes immediately (URL 404) but deletes nothing; a new PUBLIC consent lets the admin republish", async () => {
     const { admin, customer, b } = await completedBooking();
     await pf.setConsent(b.id, { scope: "PUBLIC_PORTFOLIO", allowFaceVisible: false }, customer);
     const e = (await pf.createDraftFromBooking(b.id))!;
     await pf.publishEntry(e.id, admin);
     const item = (await listPublicPortfolio()).items[0];
-    const files = [item.before.url, item.after.url].map((u) => path.join(publicUploadDir(), u.replace("/media/", "")));
-    expect(files.every(existsSync)).toBe(true);
+    const names = [item.before.url, item.after.url].map((u) => u.replace("/media/", ""));
+    const pub = names.map((n) => path.join(publicUploadDir(), n));
+    const hidden = names.map((n) => path.join(privateUploadDir(), n));
+    expect(pub.every(existsSync)).toBe(true);
+    const published = await db.portfolioEntry.findUniqueOrThrow({ where: { id: e.id } });
+    const uploadsBefore = await db.upload.count();
+
     expect(await pf.withdrawConsent(b.id, customer)).toBe(true);
     const after = await db.portfolioEntry.findUniqueOrThrow({ where: { id: e.id } });
-    expect(after).toMatchObject({ status: "WITHDRAWN", publicBeforeId: null, publicAfterId: null });
-    expect(files.some(existsSync)).toBe(false);
-    expect(await readPublicMedia(item.before.url.replace("/media/", ""))).toBeNull();
+    // Record and copies kept, nothing deleted.
+    expect(after).toMatchObject({ status: "WITHDRAWN", publicBeforeId: published.publicBeforeId, publicAfterId: published.publicAfterId });
+    expect(await db.upload.count()).toBe(uploadsBefore);
+    expect(await db.upload.count({ where: { id: { in: [published.publicBeforeId!, published.publicAfterId!] }, visibility: "PRIVATE" } })).toBe(2);
+    // Not served any more, and the files left the public folder.
+    for (const n of names) expect(await readPublicMedia(n)).toBeNull();
+    expect(pub.some(existsSync)).toBe(false);
+    expect(hidden.every(existsSync)).toBe(true);
     expect((await listPublicPortfolio()).items).toEqual([]);
-    await pf.setConsent(b.id, { scope: "PUBLIC_PORTFOLIO", allowFaceVisible: false }, customer);
     await expect(pf.publishEntry(e.id, admin)).rejects.toThrow(/لغو شده/);
     expect(await db.auditLog.count({ where: { action: "consent.withdrawn" } })).toBe(1);
+
+    // Consent given again → entry back to UNPUBLISHED; publishing needs the admin and re-uses the same copies.
+    await pf.setConsent(b.id, { scope: "PUBLIC_PORTFOLIO", allowFaceVisible: false }, customer);
+    expect((await db.portfolioEntry.findUniqueOrThrow({ where: { id: e.id } })).status).toBe("UNPUBLISHED");
+    expect((await listPublicPortfolio()).items).toEqual([]);
+    expect(await pf.publishEntry(e.id, admin)).toBe(true);
+    expect(await db.upload.count()).toBe(uploadsBefore);
+    for (const n of names) expect(await readPublicMedia(n)).not.toBeNull();
+    expect(pub.every(existsSync)).toBe(true);
+    expect((await listPublicPortfolio()).items).toHaveLength(1);
+  });
+
+  it("admin unpublish hides the copies (404) without deleting them", async () => {
+    const { admin, customer, b } = await completedBooking();
+    await pf.setConsent(b.id, { scope: "PUBLIC_PORTFOLIO", allowFaceVisible: false }, customer);
+    const e = (await pf.createDraftFromBooking(b.id))!;
+    await pf.publishEntry(e.id, admin);
+    const n = (await listPublicPortfolio()).items[0].before.url.replace("/media/", "");
+    expect(await pf.unpublishEntry(e.id, admin)).toBe(true);
+    expect(await readPublicMedia(n)).toBeNull();
+    expect(existsSync(path.join(privateUploadDir(), n))).toBe(true);
+    expect(await pf.publishEntry(e.id, admin)).toBe(true);
+    expect(await readPublicMedia(n)).not.toBeNull();
   });
 
   it("lowering the scope takes a published entry down", async () => {
