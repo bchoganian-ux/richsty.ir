@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   BadgeCheck,
   Images,
   Newspaper,
@@ -38,6 +39,7 @@ type Item = { href: string; label: string; icon: LucideIcon; group?: string };
 const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
   admin: [
     { href: "/admin", label: "داشبورد", icon: LayoutDashboard },
+    { href: "/admin/reports", label: "گزارش‌ها", icon: BarChart3 },
     { href: "/admin/tickets", label: "تیکت‌ها", icon: LifeBuoy, group: "پشتیبانی" },
     { href: "/admin/bookings", label: "رزروها", icon: CalendarCheck, group: "رزرو و فروش" },
     { href: "/admin/orders", label: "سفارش‌ها", icon: ShoppingBag },

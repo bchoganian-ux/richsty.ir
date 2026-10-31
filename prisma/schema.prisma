@@ -578,6 +578,7 @@ model Booking {
   @@index([stylistId, startsAt])
   @@index([customerId, startsAt])
   @@index([status, startsAt])
+  @@index([startsAt]) // reports: bookings by appointment date
 }
 
 model BookingStatusHistory {
@@ -663,6 +664,7 @@ model Order {
 
   @@index([customerId, createdAt])
   @@index([status, createdAt])
+  @@index([createdAt]) // reports: orders by date
 }
 
 model OrderItem {
@@ -804,6 +806,7 @@ model Payment {
 
   @@index([customerId, createdAt])
   @@index([status, createdAt])
+  @@index([status, verifiedAt]) // reports: verified revenue by date
 }
 
 /// State of the FAKE test gateway only (never used in production).
@@ -852,6 +855,7 @@ model Settlement {
   stylist                User             @relation("SettlementStylist", fields: [stylistId], references: [id], onDelete: Restrict)
 
   @@index([stylistId, status])
+  @@index([status]) // reports: outstanding settlements
 }
 
 // ---- Phase Six: support tickets + in-app notifications ----
@@ -915,6 +919,8 @@ model Ticket {
   @@index([status, lastActivityAt])
   @@index([bookingId])
   @@index([assignedToId])
+  @@index([createdAt]) // reports: tickets by date
+  @@index([status, createdAt]) // reports: age of open tickets
 }
 
 model TicketMessage {
