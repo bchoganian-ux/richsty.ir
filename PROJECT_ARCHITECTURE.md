@@ -116,6 +116,19 @@ in sections 2–9 apply to both.
   overrides; all null/false by default). Reads in `queries.ts`; reconciliation in `reconcile.ts` (no `@/` imports, shared
   with `scripts/finance-reconcile.ts`).
 
+### Implemented in Phase Six (support tickets + notifications)
+- Models (migration `20261031102925_support`): `TicketCategory`, `Ticket`, `TicketMessage` (isInternal), `TicketAttachment`
+  (PRIVATE Upload), `TicketEvent`, `Notification` (userId, type, title, body, relative link, readAt).
+- Access: `src/lib/support/access.ts` — `ticketParty` (customer owner / CURRENT booking stylist / admin) + pure `can(party,
+  action, ticket)` matrix. `service.ts` loads the ticket with its booking's stylistId on every call, so access follows
+  booking reassignment; no access → "not found". Replies lock the ticket row; status follows (customer → AWAITING_STAFF,
+  staff → AWAITING_CUSTOMER); internal notes never change status and are filtered out for customers (messages, attachments,
+  notifications). Attachments are served by `/support/attachments/[id]` after the same check.
+- Notifications: `src/lib/notifications/service.ts` `notify(tx, …)` is called with the event's transaction client
+  (booking, order, payment, refund, settlement, ticket services), so a notification exists only if the event committed.
+  Links pass `safeLink` (relative same-site path). `channels.ts` holds disabled SMS/email adapters. Header bell
+  (`components/layout/notification-bell.tsx`) polls `/notifications/count` on navigation and every 60 s.
+
 ## 2. Modules
 Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
 Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,

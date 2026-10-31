@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-10-30 · Current phase: **Phase Five (payments, wallets, ledger) — done with business rules pending, awaiting owner approval**. Next: Phase Six (not started; needs approval).
+Last updated: 2026-10-30 · Current phase: **Phase Six (support tickets + notifications) — done, awaiting owner approval**. Next: Phase Seven (not started; needs approval). Phase Five finance decisions are still open (see below).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -21,7 +21,8 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 - Phase 2B (public pages + admin-managed content) — 2026-10-30.
 - Phase Three (users, roles, dashboards, admin 2FA) — 2026-10-30.
 - Phase Four (catalog, scheduling + booking, shop orders) — 2026-10-30.
-- Phase Five (payments, wallets, ledger; rules pending) — 2026-10-31, pending approval.
+- Phase Five (payments, wallets, ledger; rules pending) — 2026-10-31 (finance decisions still open).
+- Phase Six (support tickets + in-app notifications) — 2026-10-31, pending approval.
 
 ## Phase 2A — CMS settings + menus — DONE (2026-10-30)
 | Area | Status | Notes |
@@ -40,7 +41,27 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
-## Phase Five — payments, wallets, ledger — DONE (2026-10-31), rules pending, awaiting owner approval
+## Phase Six — support tickets + notifications — DONE (2026-10-31), awaiting owner approval
+Migration `20261031102925_support`. No finance rule was changed.
+
+| Area | Status | Notes |
+|---|---|---|
+| Ticket model | Implemented + tested | TicketCategory (admin-managed), Ticket (subject, description, category, priority LOW/NORMAL/HIGH/URGENT, status OPEN/AWAITING_CUSTOMER/AWAITING_STAFF/RESOLVED/CLOSED/ARCHIVED, related booking/order/product, assignee), TicketMessage (plain text, rendered escaped; internal flag), TicketAttachment (private image, existing upload validation, max 10 per ticket), TicketEvent history |
+| Permissions | Implemented + tested | one pure matrix (`src/lib/support/access.ts`): customer = own tickets; stylist = tickets of bookings CURRENTLY assigned to them (re-read on every request; reassignment moves access); admin = all. No access = 404 |
+| Routing | Implemented + tested | booking ticket → that booking's stylist (+ admins see all); order/product/general → admin queue (all admins notified) |
+| Customer | Implemented + tested | create only on OWN bookings/orders (server-checked; forged ids rejected), reply, close, reopen within 30 days of closing |
+| Stylist | Implemented + tested | view/reply, internal notes, mark resolved |
+| Admin | Implemented + tested | list with search + filters (status, priority, category, assignee, queue, date), reply, internal notes, assign to an admin, priority/category, any status, archive (from resolved/closed; archived = read-only, never deleted), categories page; sensitive actions audited |
+| Internal notes | Implemented + tested | hidden from customers (messages, attachments, notifications) |
+| Rate limits | Implemented | ticket creation 5/hour, replies 30/hour per user |
+| Notifications | Implemented + tested | written in the same DB transaction as the event: booking request (stylist), booking status (other party), reschedule request (stylist), order status (customer), payment verified (customer), refund (customer), settlement created/paid (stylist), new ticket, replies (participants; internal → staff only), ticket status (customer). Links are relative paths only; texts contain no phone numbers, notes or photos |
+| Bell + page | Implemented + tested | header bell with unread count (server-rendered, refreshed on navigation and every 60 s, no websockets); `/notifications` with mark read / mark all read, pagination |
+| SMS / email | Not implemented (by design) | `NotificationChannel` interface with disabled `sms` and `email` adapters; nothing is sent until a provider is chosen |
+
+Tests (owner's PC, 2026-10-31): unit **245/245** (234 old + 11 support/notifications), `tsc --noEmit` clean, `npm run build` OK,
+e2e **197/197** (new `flows-support.spec.ts` + ticket/notification pages in the layout spec).
+
+## Phase Five — payments, wallets, ledger — DONE (2026-10-31), finance rules still pending
 Migration `20261031093023_finance`. **No real payment gateway is integrated** and **no business rule was invented**:
 everything the owner has not decided is configurable and OFF by default.
 
@@ -201,6 +222,8 @@ Migration `20261028203303_init`. MariaDB, utf8mb4. Test DB must be named `*_test
 - No notifications yet (SMS/email): stylists and customers see changes when they open their dashboard.
 - Payments: no real gateway; `PAYMENT_PROVIDER` must stay empty in production until a real adapter exists. Server-action redirects to an external provider must be checked against the CSP `form-action` rule when the real provider is added.
 - Ledger amounts recorded before Phase Five (orders/bookings marked paid earlier) have no ledger entry; refunds of those post nothing (status only).
+- Notifications are in-app only (no SMS/email provider). The bell refreshes on navigation and every 60 s.
+- Admins can assign tickets only to admins; a booking's stylist always has access through the booking.
 - Admin date filters use Gregorian date inputs (shown results in Jalali).
 - Team members are public profiles, only optionally linked to stylist accounts (deeper stylist profiles come later).
 - `next start` warns that it does not match `output: standalone` (e2e uses it on purpose; production will use `node .next/standalone/server.js`).
@@ -213,13 +236,14 @@ Payment, SMS, AI: not started, no credentials.
 Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main` (Phase One commit `fe207c1`). No remote. `AGENTS.md` is generated by `next dev` and intentionally left uncommitted.
 
 ## Next recommended action
-1. Owner: answer the six finance decisions listed under Phase Five (gateway + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet use, refunds after settlement).
-2. Then: implement the chosen gateway adapter (sandbox first) and set the commission in `/admin/finance/settings`.
-3. After approval: **Phase Six** (per the owner's plan). Not started.
+1. Owner: still open from Phase Five — gateway + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet use, refunds after settlement.
+2. Owner: create ticket categories in `/admin/tickets/categories`; decide on an SMS/email provider for notifications.
+3. After approval: **Phase Seven** (per the owner's plan). Not started.
 
 ## Decisions still open
 - Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Eight/Nine.
-- SMS provider (for password reset, OTP, reminders, phone-number change) — needed for self-service password reset.
+- SMS provider (for password reset, OTP, reminders, phone-number change, notifications) — needed for self-service password reset and SMS notifications.
+- Email provider for notifications (optional).
 - Make admin 2FA mandatory? (currently optional with a banner).
 - Booking defaults (see Phase Four list); late-cancel / no-show fees (none charged now); shipping fee and delivery area for shop orders.
 - Payment gateway choice + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet usage (see Phase Five).

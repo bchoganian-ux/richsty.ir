@@ -51,3 +51,7 @@
 - 5A ledger + wallets + reconcile script; 5B gateway interface + fake adapter + verified callback flow + manual payments with reason; 5C settlements, refunds, adjustments/reversals; 5D customer/stylist wallets and admin finance pages with CSV export.
 - Fixed along the way: payment labels imported from a client module rendered empty on the booking page; payment callback redirected to the configured site URL instead of the request origin; fake gateway now uses a plain POST route (full-page redirects like a real provider).
 - Results: unit 234/234, tsc clean, build OK, e2e 178/178, reconcile OK. Checkpoint commits per block + final "Phase 5: payments, wallets and ledger (rules pending)". Phase Six not started.
+
+## 2026-10-31 — Phase Six (support tickets + notifications)
+- Owner approved Phase Six. Migration `support`; ticket permission matrix + service (routing by booking stylist, internal notes, attachments, events, archive-only retention), customer/stylist/admin ticket pages, ticket categories; in-transaction notifications for booking/order/payment/refund/settlement/ticket events, header bell + notifications page; disabled SMS/email channel adapters. Finance rules unchanged (decisions still open).
+- Results: unit 245/245, tsc clean, build OK, e2e 197/197. Commits per block + final "Phase 6: support tickets and notifications". Phase Seven not started.
