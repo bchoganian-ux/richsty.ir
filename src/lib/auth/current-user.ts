@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { SESSION_COOKIE, validateSessionToken, type SessionUser } from "./session";
+import { clientIp } from "@/lib/request-ip";
 
 export function sessionCookieOptions(expires: Date) {
   return {
@@ -30,6 +31,6 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
 
 export async function getRequestMeta() {
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  const ip = clientIp(h.get("x-forwarded-for"), h.get("x-real-ip")); // rightmost trusted hop (TRUST_PROXY)
   return { ip, userAgent: h.get("user-agent") };
 }

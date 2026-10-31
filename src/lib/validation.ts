@@ -52,6 +52,7 @@ export const loginSchema = z.object({
 /** Only allow same-site relative redirects (blocks open redirects like //evil.com). */
 export function safeRedirectPath(input: unknown, fallback = "/dashboard"): string {
   if (typeof input !== "string") return fallback;
-  if (!input.startsWith("/") || input.startsWith("//") || input.startsWith("/\\")) return fallback;
+  // Browsers drop tabs/newlines and treat "\" like "/" in URLs, so "/<TAB>/evil.com" would become "//evil.com".
+  if (input.length > 512 || !/^\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*$/.test(input)) return fallback;
   return input;
 }
