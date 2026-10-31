@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-10-30 · Current phase: **Phase Four (catalog, booking, shop orders) — done, awaiting owner approval**. Next: Phase Five (not started; needs approval).
+Last updated: 2026-10-30 · Current phase: **Phase Five (payments, wallets, ledger) — done with business rules pending, awaiting owner approval**. Next: Phase Six (not started; needs approval).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -20,7 +20,8 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 - Phase 2A (CMS settings + header/footer menus) — 2026-10-30.
 - Phase 2B (public pages + admin-managed content) — 2026-10-30.
 - Phase Three (users, roles, dashboards, admin 2FA) — 2026-10-30.
-- Phase Four (catalog, scheduling + booking, shop orders) — 2026-10-30, pending approval.
+- Phase Four (catalog, scheduling + booking, shop orders) — 2026-10-30.
+- Phase Five (payments, wallets, ledger; rules pending) — 2026-10-31, pending approval.
 
 ## Phase 2A — CMS settings + menus — DONE (2026-10-30)
 | Area | Status | Notes |
@@ -39,7 +40,38 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
-## Phase Four — catalog, booking, shop orders — DONE (2026-10-30), awaiting owner approval
+## Phase Five — payments, wallets, ledger — DONE (2026-10-31), rules pending, awaiting owner approval
+Migration `20261031093023_finance`. **No real payment gateway is integrated** and **no business rule was invented**:
+everything the owner has not decided is configurable and OFF by default.
+
+**Unanswered owner decisions (blocking real use):**
+1. Payment gateway provider (Zarinpal / IDPay / bank IPG) and merchant credentials → then implement the adapter (see `src/lib/payments/providers/README.md`).
+2. Commission split: salon share % (global and/or per stylist) → until set, no automatic stylist settlements.
+3. Refund policy (who gets what, when; wallet vs. bank refund; text for customers) and late-cancel / no-show penalties (none charged now).
+4. Stylist withdrawals (allowed? minimum? schedule?) → setting exists, feature not built.
+5. What customers may do with wallet balance (pay bookings/orders with it?) → not built.
+6. Refund of a booking whose stylist share was already settled (currently blocked; needs a rule).
+
+| Area | Status | Notes |
+|---|---|---|
+| Double-entry ledger | Implemented + tested | `LedgerTransaction` (unique idempotencyKey) + ≥ 2 `LedgerEntry` summing to 0; append-only (no update/delete code paths, code-scan test); corrections = reversal transactions |
+| Wallets | Implemented + tested | CUSTOMER / STYLIST (per user), SALON_REVENUE, GATEWAY/CASH/PAYOUT/REFUND clearing, ADJUSTMENTS; cachedBalance updated in the same transaction; user + salon wallets can never go negative |
+| Concurrency | Implemented + tested | READ COMMITTED + wallet rows locked `FOR UPDATE` in id order; 15 parallel debits on a 1000 balance → exactly 10; 20 cross transfers A↔B without deadlock; same key 5× in parallel → 1 transaction |
+| Reconciliation | Implemented + tested | `npm run finance:reconcile` (exit 2 on problems) + admin overview; detects tampered cached balances and unbalanced transactions |
+| Payment gateway interface | Implemented + tested | provider-agnostic; only a FAKE adapter (dev or `*_test` DB only, never real production); `PAYMENT_PROVIDER` empty → online payment off with clear notices |
+| Online payment flow | Implemented + tested (fake) | order/booking → payment (amount from DB) → provider → callback → **server-side verify** (amount must match) → one PAYMENT ledger txn + PAID, on the locked payment row; repeated/parallel callbacks do nothing; forged "OK", not-paid and amount mismatch → FAILED + audit |
+| Manual payments | Implemented + tested | admin only, reason required, MANUAL_PAYMENT ledger txn (cash clearing → salon) for orders and bookings |
+| Settlements | Implemented + tested (rules off) | when a booking is COMPLETED + PAID and a commission % is set: one settlement (key `booking:<id>:settle`, unique bookingId), integer split (commission rounded down), stylist wallet credited; admin records payouts once |
+| Refunds | Implemented + tested | admin only; order: PAID/PROCESSING → REFUND_PENDING (reason) → refund form; booking: start + complete; one REFUND txn (`refund:<kind>:<id>`) to customer wallet or external refund clearing; never twice |
+| Adjustments + reversals | Implemented + tested | SUPER_ADMIN, reason required, idempotent per form submit, audited |
+| Dashboards | Implemented + tested | customer `/account/wallet` (balance, entries, online payments); stylist `/stylist/wallet` (own settlements only); admin `/admin/finance` (+ ledger with filters + CSV export, payments, settlements, refunds, adjustments, settings) |
+| CSV export | Implemented + tested | admin only (others 404), formula injection neutralised, UTF-8 BOM, amounts in Rials |
+
+Tests (owner's PC, 2026-10-31): unit **234/234** (207 old + 10 ledger + 17 payments/settlements/refunds/adjustments), `tsc --noEmit` clean, `npm run build` OK,
+e2e **178/178** (new `flows-payments.spec.ts` + finance pages in the layout spec). Reconcile on the dev DB: OK (no finance data yet).
+Bugs found by the new tests and fixed: payment labels were imported from a client module into a server component (rendered empty); payment callback redirected to the configured site URL instead of the request origin.
+
+## Phase Four — catalog, booking, shop orders — DONE (2026-10-30)
 Migrations: `20261030182514_catalog`, `20261030184019_booking`, `20261030190500_shop_orders` (applied to dev + test DB).
 No payment gateway (Phase Five): payment status is only recorded by an admin; no wallet credits; no fees or penalties are charged automatically.
 
@@ -167,6 +199,8 @@ Migration `20261028203303_init`. MariaDB, utf8mb4. Test DB must be named `*_test
 - Auto-complete of bookings (setting) needs a scheduled job calling `autoCompleteStale()`; no scheduler exists yet, so it is off by default.
 - A reschedule request does not hold the requested time; it is re-checked when the stylist/admin approves it.
 - No notifications yet (SMS/email): stylists and customers see changes when they open their dashboard.
+- Payments: no real gateway; `PAYMENT_PROVIDER` must stay empty in production until a real adapter exists. Server-action redirects to an external provider must be checked against the CSP `form-action` rule when the real provider is added.
+- Ledger amounts recorded before Phase Five (orders/bookings marked paid earlier) have no ledger entry; refunds of those post nothing (status only).
 - Admin date filters use Gregorian date inputs (shown results in Jalali).
 - Team members are public profiles, only optionally linked to stylist accounts (deeper stylist profiles come later).
 - `next start` warns that it does not match `output: standalone` (e2e uses it on purpose; production will use `node .next/standalone/server.js`).
@@ -179,15 +213,15 @@ Payment, SMS, AI: not started, no credentials.
 Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main` (Phase One commit `fe207c1`). No remote. `AGENTS.md` is generated by `next dev` and intentionally left uncommitted.
 
 ## Next recommended action
-1. Owner: confirm or change the booking defaults in `/admin/booking-settings`; enter real service categories, services (prices in Rials, durations), packages, products and stock; assign stylists to services; set each stylist's weekly hours.
-2. Try a booking end to end on localhost with a test customer and a stylist account.
-3. After approval: **Phase Five** (payments: gateway, wallet/ledger, settlements, refunds). Not started.
+1. Owner: answer the six finance decisions listed under Phase Five (gateway + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet use, refunds after settlement).
+2. Then: implement the chosen gateway adapter (sandbox first) and set the commission in `/admin/finance/settings`.
+3. After approval: **Phase Six** (per the owner's plan). Not started.
 
 ## Decisions still open
 - Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Eight/Nine.
 - SMS provider (for password reset, OTP, reminders, phone-number change) — needed for self-service password reset.
 - Make admin 2FA mandatory? (currently optional with a banner).
 - Booking defaults (see Phase Four list); late-cancel / no-show fees (none charged now); shipping fee and delivery area for shop orders.
-- Payment gateway choice (Phase Five).
+- Payment gateway choice + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet usage (see Phase Five).
 - Real business texts, legal texts and trust badges (owner).
 - Later: payment gateway, commission rates, cancellation/no-show/refund rules, wallet rules, legal texts, real trust badges.

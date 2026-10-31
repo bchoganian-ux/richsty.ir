@@ -92,6 +92,30 @@ in sections 2–9 apply to both.
   (reason, restock); SHIPPED / READY_FOR_PICKUP → DELIVERED; REFUND_PENDING → REFUNDED. Restock happens once (`stockRestored`).
 - Test DB wipe runs in one transaction (FOREIGN_KEY_CHECKS is per connection).
 
+### Implemented in Phase Five (payments, wallets, ledger)
+- **Ledger model:** `Wallet` (key `TYPE` or `TYPE:userId`, type, allowNegative, cachedBalance BigInt), `LedgerTransaction`
+  (type, unique idempotencyKey, description, refs to booking/order/payment, reversesId), `LedgerEntry` (walletId, signed BigInt).
+  Every transaction has ≥ 2 entries summing to 0. Append-only: `src/lib/finance/ledger.ts` has no update/delete for
+  transactions/entries (a unit test scans `src/` for such calls); mistakes are fixed with `REVERSAL` transactions.
+- **Posting (`postInTx`)**: inside a READ COMMITTED transaction → ensure wallets exist → lock all involved wallet rows
+  `FOR UPDATE` **sorted by wallet id** (fixed order = no deadlocks) → check the idempotency key (after the lock, so a
+  parallel duplicate sees the first one) → reject negative balances unless allowed → insert transaction + entries →
+  increment cachedBalance. Callers that also change an order/booking/payment lock **that row first, wallets last**.
+- **Money flows:** online payment `GATEWAY_CLEARING → SALON_REVENUE`; manual payment `CASH_CLEARING → SALON_REVENUE`;
+  settlement `SALON_REVENUE → STYLIST:<id>`; payout `STYLIST:<id> → PAYOUT_CLEARING`; refund `SALON_REVENUE →
+  CUSTOMER:<id>` (wallet) or `→ REFUND_CLEARING` (external); adjustment `ADJUSTMENTS ↔ CUSTOMER/STYLIST:<id>`.
+- **Payment flow:** `PaymentGateway` interface (`src/lib/payments/gateway.ts`, adapters in `providers/`). `startPayment`
+  takes the amount from the DB, creates `Payment` (INITIATED → PENDING with provider authority) and redirects. The callback
+  route (`/payments/callback`) never trusts the query: `handleCallback` calls `gateway.verify` server-side, then on the
+  locked payment row (only if still PENDING) sets VERIFIED + posts the PAYMENT txn (`payment:<id>`) + marks the order PAID
+  (or booking paymentStatus PAID). Not paid / amount mismatch → FAILED; customer cancel → CANCELLED; everything audited;
+  raw callback query stored only as a SHA-256 hash.
+- **Fake provider:** `providers/fake.ts` + `FakeGatewayPayment` table + `/payments/fake/[authority]` page +
+  `/payments/fake-submit` route; available only when `NODE_ENV !== production` or the DB name ends with `_test`.
+- **Settlements/refunds/adjustments:** `src/lib/finance/settlements.ts` (`FinanceSetting` singleton + `StylistCommission`
+  overrides; all null/false by default). Reads in `queries.ts`; reconciliation in `reconcile.ts` (no `@/` imports, shared
+  with `scripts/finance-reconcile.ts`).
+
 ## 2. Modules
 Core (settings, CMS pages, menus, footer badges, SEO) · Identity (users, roles, profiles, audit log) ·
 Catalog (service categories, services, packages, products, inventory) · Scheduling (stylist hours,

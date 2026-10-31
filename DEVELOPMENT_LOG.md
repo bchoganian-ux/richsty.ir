@@ -45,3 +45,9 @@
 - 4C: shop orders migration; server cart, atomic checkout with conditional stock decrement, order state machine with one-time restock, customer order tracking, admin order management.
 - Fixes found by tests: catalog delete actions turned "forbidden" into a form error (role check now first); test DB wipe now in one transaction; upload deletion cleans both folders; policy message uses Persian digits.
 - Results: unit 207/207, tsc clean, build OK, e2e 162/162. Checkpoint commits per block + final "Phase 4: catalog, booking and orders". Phase Five not started.
+
+## 2026-10-31 — Phase Five (payments, wallets, ledger; rules pending)
+- Owner approved Phase Five but has not decided gateway, commission, refund/penalty rules or withdrawals: built provider-agnostic, rule-configurable infrastructure, all rules off by default.
+- 5A ledger + wallets + reconcile script; 5B gateway interface + fake adapter + verified callback flow + manual payments with reason; 5C settlements, refunds, adjustments/reversals; 5D customer/stylist wallets and admin finance pages with CSV export.
+- Fixed along the way: payment labels imported from a client module rendered empty on the booking page; payment callback redirected to the configured site URL instead of the request origin; fake gateway now uses a plain POST route (full-page redirects like a real provider).
+- Results: unit 234/234, tsc clean, build OK, e2e 178/178, reconcile OK. Checkpoint commits per block + final "Phase 5: payments, wallets and ledger (rules pending)". Phase Six not started.
