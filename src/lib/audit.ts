@@ -67,7 +67,13 @@ export type AuditAction =
   | "finance.refund_completed"
   | "finance.settlement_created"
   | "finance.settlement_paid"
-  | "finance.settings_updated";
+  | "finance.settings_updated"
+  | "ticket.created"
+  | "ticket.replied"
+  | "ticket.internal_note"
+  | "ticket.status_changed"
+  | "ticket.assigned"
+  | "ticket.category_saved";
 
 export async function audit(entry: {
   action: AuditAction;

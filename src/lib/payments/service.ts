@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { FINANCE_TX, postInTx } from "@/lib/finance/ledger";
 import { getGateway, siteBaseUrl, type PaymentGateway } from "./gateway";
+import { notify } from "@/lib/notifications/service";
+
 
 export class PaymentError extends Error {}
 
@@ -105,6 +107,13 @@ export async function handleCallback(query: Record<string, string>, gateway: Pay
       const changed = await tx.booking.updateMany({ where: { id: p.bookingId, paymentStatus: "UNPAID" }, data: { paymentStatus: "PAID" } });
       if (!changed.count) await tx.payment.update({ where: { id: p.id }, data: { failureReason: "paid_but_booking_not_payable" } });
     }
+    await notify(tx, {
+      userId: p.customerId,
+      type: "payment.verified",
+      title: "پرداخت شما تأیید شد",
+      body: `کد پیگیری ${v.refId}`,
+      link: p.orderId ? `/account/orders/${p.orderId}` : `/account/bookings/${p.bookingId}`,
+    });
     return "verified";
   }, FINANCE_TX);
   await audit({

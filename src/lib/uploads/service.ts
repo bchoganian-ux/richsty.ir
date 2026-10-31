@@ -60,8 +60,8 @@ export async function saveImageUpload(file: File, alt: string, actor: { id: stri
 /** Removes an upload that nothing references any more (row + files). */
 export async function deleteUploadIfUnused(id: string | null | undefined, actor: { id: string; ip?: string | null }) {
   if (!id) return;
-  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true, catalogImages: true, bookingPhotos: true } } } });
-  if (!u || u._count.teamMembers > 0 || u._count.badges > 0 || u._count.catalogImages > 0 || u._count.bookingPhotos > 0) return;
+  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true, catalogImages: true, bookingPhotos: true, ticketAttachments: true } } } });
+  if (!u || u._count.teamMembers > 0 || u._count.badges > 0 || u._count.catalogImages > 0 || u._count.bookingPhotos > 0 || u._count.ticketAttachments > 0) return;
   await db.upload.delete({ where: { id } });
   // Both folders: a file must never survive its row, whatever its visibility was when stored.
   for (const f of [u.path, u.thumbPath]) if (f && isSafeMediaName(f)) for (const dir of [publicUploadDir(), privateUploadDir()]) await rm(path.join(dir, f), { force: true });

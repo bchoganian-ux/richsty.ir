@@ -4,6 +4,8 @@ import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { FINANCE_TX, LedgerError, postInTx, reverseInTx, type Tx } from "./ledger";
 import { checkOrderTransition, type OrderStatusName } from "@/lib/shop/order-state";
+import { notify } from "@/lib/notifications/service";
+import { formatMoney } from "@/lib/money";
 
 // Settlements, refunds and adjustments. Business rules the owner has not decided are OFF by default:
 // no commission percent -> no settlements; refunds and adjustments are admin-only with a reason.
@@ -97,6 +99,7 @@ export async function settleBooking(bookingId: string, actorId: string | null = 
         createdById: actorId,
         bookingId,
       });
+    await notify(tx, { userId: b.stylistId, type: "settlement.created", title: "سهم شما از یک نوبت ثبت شد", body: `مبلغ: ${formatMoney(net)}`, link: "/stylist/wallet" });
     return { settlement, created: true };
   }, FINANCE_TX);
   if (s?.created)
@@ -135,6 +138,7 @@ export async function markSettlementPaid(id: string, reference: string, actor: A
         createdById: actor.id,
       });
     await tx.settlement.update({ where: { id }, data: { status: "PAID", payoutReference: reference.trim().slice(0, 100), paidAt: new Date() } });
+    await notify(tx, { userId: s.stylistId, type: "settlement.paid", title: "سهم شما پرداخت شد", body: `مبلغ: ${formatMoney(net)}`, link: "/stylist/wallet" });
     return true;
   }, FINANCE_TX);
   if (changed) await audit({ action: "finance.settlement_paid", actorId: actor.id, targetType: "Settlement", targetId: id, ip: actor.ip, meta: { reference } });
@@ -194,6 +198,13 @@ export async function completeRefund(target: { kind: "order" | "booking"; id: st
         createdById: actor.id,
         ...where,
       });
+    await notify(tx, {
+      userId: customerId,
+      type: "refund.completed",
+      title: "بازپرداخت انجام شد",
+      body: destination === "WALLET" ? `مبلغ ${formatMoney(amount)} به کیف پول شما واریز شد.` : `مبلغ ${formatMoney(amount)} خارج از سایت بازپرداخت شد.`,
+      link: destination === "WALLET" ? "/account/wallet" : target.kind === "order" ? `/account/orders/${target.id}` : `/account/bookings/${target.id}`,
+    });
     if (target.kind === "order") {
       await tx.order.update({ where: { id: target.id }, data: { status: "REFUNDED" } });
       await tx.orderStatusHistory.create({ data: { orderId: target.id, fromStatus: "REFUND_PENDING", toStatus: "REFUNDED", actorId: actor.id, reason: note.trim().slice(0, 500) || null } });

@@ -59,6 +59,12 @@ model User {
   payments           Payment[]
   settlements        Settlement[]          @relation("SettlementStylist")
   commission         StylistCommission?
+  ticketsOwned       Ticket[]              @relation("TicketCustomer")
+  ticketsAssigned    Ticket[]              @relation("TicketAssignee")
+  ticketMessages     TicketMessage[]
+  ticketEvents       TicketEvent[]
+  ticketAttachments  TicketAttachment[]
+  notifications      Notification[]
   orders             Order[]
   orderHistory       OrderStatusHistory[]
   loginChallenges LoginChallenge[]
@@ -229,6 +235,7 @@ model Upload {
   badges        TrustBadge[]
   catalogImages CatalogImage[]
   bookingPhotos BookingPhoto[]
+  ticketAttachments TicketAttachment[]
 }
 
 model TeamMember {
@@ -433,6 +440,7 @@ model Product {
   images      CatalogImage[]
   cartItems   CartItem[]
   orderItems  OrderItem[]
+  tickets     Ticket[]
 
   @@index([isActive, sortOrder])
   @@index([categoryId])
@@ -550,6 +558,7 @@ model Booking {
   payments           Payment[]
   ledgerTransactions LedgerTransaction[]
   settlement         Settlement?
+  tickets            Ticket[]
 
   @@index([stylistId, startsAt])
   @@index([customerId, startsAt])
@@ -635,6 +644,7 @@ model Order {
   history       OrderStatusHistory[]
   payments      Payment[]
   ledgerTransactions LedgerTransaction[]
+  tickets       Ticket[]
 
   @@index([customerId, createdAt])
   @@index([status, createdAt])
@@ -827,4 +837,126 @@ model Settlement {
   stylist                User             @relation("SettlementStylist", fields: [stylistId], references: [id], onDelete: Restrict)
 
   @@index([stylistId, status])
+}
+
+// ---- Phase Six: support tickets + in-app notifications ----
+
+model TicketCategory {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(300)
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  tickets     Ticket[]
+
+  @@index([isActive, sortOrder])
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TicketStatus {
+  OPEN
+  AWAITING_CUSTOMER
+  AWAITING_STAFF
+  RESOLVED
+  CLOSED
+  ARCHIVED
+}
+
+/// Never hard-deleted (retention); admins archive instead.
+model Ticket {
+  id             String          @id @default(cuid())
+  subject        String          @db.VarChar(150)
+  description    String          @db.Text
+  categoryId     String?
+  priority       TicketPriority  @default(NORMAL)
+  status         TicketStatus    @default(OPEN)
+  customerId     String
+  bookingId      String? // a ticket on a booking is visible to that booking's CURRENT stylist
+  orderId        String?
+  productId      String?
+  assignedToId   String? // an admin
+  lastActivityAt DateTime        @default(now())
+  closedAt       DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  category       TicketCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  customer       User            @relation("TicketCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  assignedTo     User?           @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  booking        Booking?        @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  order          Order?          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product        Product?        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  messages       TicketMessage[]
+  attachments    TicketAttachment[]
+  events         TicketEvent[]
+
+  @@index([customerId, lastActivityAt])
+  @@index([status, lastActivityAt])
+  @@index([bookingId])
+  @@index([assignedToId])
+}
+
+model TicketMessage {
+  id          String             @id @default(cuid())
+  ticketId    String
+  authorId    String
+  body        String             @db.Text // plain text, rendered escaped
+  isInternal  Boolean            @default(false) // staff only (admins + the booking's stylist)
+  createdAt   DateTime           @default(now())
+  ticket      Ticket             @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  author      User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  attachments TicketAttachment[]
+
+  @@index([ticketId, createdAt])
+}
+
+/// Private image (Upload visibility PRIVATE), served only to people who may see its message.
+model TicketAttachment {
+  id           String         @id @default(cuid())
+  ticketId     String
+  messageId    String?
+  uploadId     String
+  uploadedById String
+  createdAt    DateTime       @default(now())
+  ticket       Ticket         @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  message      TicketMessage? @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  upload       Upload         @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+  uploadedBy   User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([ticketId])
+}
+
+model TicketEvent {
+  id        String   @id @default(cuid())
+  ticketId  String
+  actorId   String?
+  type      String   @db.VarChar(20) // CREATED | STATUS | ASSIGN | PRIORITY | CATEGORY
+  fromValue String?  @db.VarChar(100)
+  toValue   String?  @db.VarChar(100)
+  createdAt DateTime @default(now())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String    @db.VarChar(40)
+  title     String    @db.VarChar(150)
+  body      String    @db.VarChar(500)
+  link      String?   @db.VarChar(300) // relative path only
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, createdAt])
 }

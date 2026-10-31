@@ -4,6 +4,8 @@ import { audit } from "@/lib/audit";
 import { Prisma } from "@/generated/prisma/client";
 import { checkOrderTransition, type OrderParty, type OrderStatusName } from "./order-state";
 import { postManualPayment } from "@/lib/payments/service";
+import { notify } from "@/lib/notifications/service";
+import { ORDER_STATUS_LABELS } from "./order-state";
 
 export class ShopError extends Error {}
 
@@ -147,6 +149,8 @@ export async function changeOrderStatus(id: string, to: OrderStatusName, actor: 
     }
     await tx.order.update({ where: { id }, data: { status: to, ...(restore ? { stockRestored: true } : {}) } });
     await tx.orderStatusHistory.create({ data: { orderId: id, fromStatus: o.status, toStatus: to, actorId: actor.id, reason: reason?.trim().slice(0, 500) || null } });
+    if (o.customerId !== actor.id)
+      await notify(tx, { userId: o.customerId, type: "order.status", title: "وضعیت سفارش شما تغییر کرد", body: `سفارش ${id.slice(-8).toUpperCase()}: ${ORDER_STATUS_LABELS[to]}`, link: `/account/orders/${id}` });
     return { changed: true, from: o.status };
   }, TX_OPTS);
   if (r.changed) await audit({ action: "order.status_changed", actorId: actor.id, targetType: "Order", targetId: id, ip: actor.ip, meta: { from: r.from, to, reason } });

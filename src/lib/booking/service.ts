@@ -6,7 +6,8 @@ import { postManualPayment } from "@/lib/payments/service";
 import { settleBookingSafely } from "@/lib/finance/settlements";
 import { Prisma } from "@/generated/prisma/client";
 import { computeSlots, validateRanges, type MinuteRange, type TimeRange } from "./availability";
-import { BLOCKING_STATUSES, checkTransition, initialStatus, type BookingStatusName, type Party } from "./state-machine";
+import { notify } from "@/lib/notifications/service";
+import { BLOCKING_STATUSES, checkTransition, initialStatus, STATUS_LABELS, type BookingStatusName, type Party } from "./state-machine";
 import { addDays, formatTehranDay, formatTehranTime, fromTehran, isDateString, tehranDate, weekdayOf } from "./time";
 
 export class BookingError extends Error {}
@@ -152,6 +153,15 @@ export async function createBooking(input: CreateBookingInput, customer: Actor, 
         customerNote: input.customerNote,
         history: { create: { fromStatus: null, toStatus: status, actorId: customer.id } },
       },
+    }).then(async (created) => {
+      await notify(tx, {
+        userId: created.stylistId,
+        type: "booking.requested",
+        title: status === "PENDING_STYLIST_REVIEW" ? "درخواست نوبت جدید" : "نوبت جدید",
+        body: `${created.itemName} – ${formatTehranDay(tehranDate(created.startsAt))}، ساعت ${formatTehranTime(created.startsAt)}`,
+        link: `/stylist/bookings/${created.id}`,
+      });
+      return created;
     });
   }, TX_OPTS);
   await audit({ action: "booking.created", actorId: customer.id, targetType: "Booking", targetId: booking.id, ip: customer.ip, meta: { stylistId: booking.stylistId, startsAt: booking.startsAt.toISOString(), priceRials: booking.priceRials.toString() } });
@@ -242,6 +252,16 @@ export async function changeStatus(
     await tx.booking.update({ where: { id }, data });
     const reason = opts.reason?.trim().slice(0, 500) || (b.status === "RESCHEDULE_REQUESTED" && to === "AWAITING_APPOINTMENT" ? (opts.approveReschedule ? "زمان جدید تأیید شد" : "درخواست تغییر زمان رد شد") : null);
     await tx.bookingStatusHistory.create({ data: { bookingId: id, fromStatus: b.status, toStatus: to, actorId: actor.id, reason } });
+    // Tell the other side(s); never the person who made the change.
+    const { itemName } = await tx.booking.findUniqueOrThrow({ where: { id }, select: { itemName: true } });
+    const body = `${itemName}: ${STATUS_LABELS[to]}`;
+    await notify(
+      tx,
+      [
+        { userId: b.customerId, type: "booking.status" as const, title: "وضعیت نوبت شما تغییر کرد", body, link: `/account/bookings/${id}` },
+        { userId: b.stylistId, type: "booking.status" as const, title: "وضعیت نوبت تغییر کرد", body, link: `/stylist/bookings/${id}` },
+      ].filter((n) => n.userId !== actor.id),
+    );
     return { changed: true, from: b.status };
   }, TX_OPTS);
   if (result.changed)
@@ -273,6 +293,7 @@ export async function requestReschedule(id: string, newStart: Date, actor: Actor
     await assertSlotFree(tx, b.stylistId, item, newStart, now, id);
     await tx.booking.update({ where: { id }, data: { status: "RESCHEDULE_REQUESTED", requestedStartsAt: newStart, requestedEndsAt: new Date(newStart.getTime() + full.durationMin * 60_000) } });
     await tx.bookingStatusHistory.create({ data: { bookingId: id, fromStatus: b.status, toStatus: "RESCHEDULE_REQUESTED", actorId: actor.id, reason: `زمان پیشنهادی: ${formatTehranDay(tehranDate(newStart))}، ساعت ${formatTehranTime(newStart)}` } });
+    await notify(tx, { userId: b.stylistId, type: "booking.reschedule", title: "درخواست تغییر زمان نوبت", body: `${full.itemName}: ${formatTehranDay(tehranDate(newStart))}، ساعت ${formatTehranTime(newStart)}`, link: `/stylist/bookings/${id}` });
   }, TX_OPTS);
   await audit({ action: "booking.status_changed", actorId: actor.id, targetType: "Booking", targetId: id, ip: actor.ip, meta: { to: "RESCHEDULE_REQUESTED", requested: newStart.toISOString() } });
 }
