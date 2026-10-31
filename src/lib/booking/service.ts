@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { saveImageUpload } from "@/lib/uploads/service";
+import { postManualPayment } from "@/lib/payments/service";
+import { settleBookingSafely } from "@/lib/finance/settlements";
 import { Prisma } from "@/generated/prisma/client";
 import { computeSlots, validateRanges, type MinuteRange, type TimeRange } from "./availability";
 import { BLOCKING_STATUSES, checkTransition, initialStatus, type BookingStatusName, type Party } from "./state-machine";
@@ -244,6 +246,8 @@ export async function changeStatus(
   }, TX_OPTS);
   if (result.changed)
     await audit({ action: "booking.status_changed", actorId: actor.id, targetType: "Booking", targetId: id, ip: actor.ip, meta: { from: result.from, to, reason: opts.reason ?? null } });
+  // Completed + paid + commission configured -> stylist settlement (idempotent; never blocks the status change).
+  if (result.changed && to === "COMPLETED") await settleBookingSafely(id);
   return result;
 }
 
@@ -273,14 +277,22 @@ export async function requestReschedule(id: string, newStart: Date, actor: Actor
   await audit({ action: "booking.status_changed", actorId: actor.id, targetType: "Booking", targetId: id, ip: actor.ip, meta: { to: "RESCHEDULE_REQUESTED", requested: newStart.toISOString() } });
 }
 
-/** Admin: record the payment status (no gateway yet; nothing is charged). */
-export async function setPaymentStatus(id: string, paymentStatus: "UNPAID" | "PAID" | "REFUND_PENDING" | "REFUNDED", actor: Actor) {
+/** Admin: record a payment made at the salon (UNPAID -> PAID). Reason required; posts a MANUAL_PAYMENT ledger entry. */
+export async function recordManualBookingPayment(id: string, reason: string, actor: Actor) {
   if (actor.role !== "SUPER_ADMIN") throw new BookingError(NOT_FOUND);
-  const b = await db.booking.findUnique({ where: { id }, select: { paymentStatus: true } });
-  if (!b) throw new BookingError(NOT_FOUND);
-  if (b.paymentStatus === paymentStatus) return;
-  await db.booking.update({ where: { id }, data: { paymentStatus } });
-  await audit({ action: "booking.payment_recorded", actorId: actor.id, targetType: "Booking", targetId: id, ip: actor.ip, meta: { from: b.paymentStatus, to: paymentStatus } });
+  if (reason.trim().length < 3) throw new BookingError("دلیل یا توضیح پرداخت را وارد کنید.");
+  const changed = await db.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ paymentStatus: string; priceRials: bigint; status: string }[]>`SELECT paymentStatus, priceRials, status FROM Booking WHERE id = ${id} FOR UPDATE`;
+    const b = rows[0];
+    if (!b) throw new BookingError(NOT_FOUND);
+    if (b.paymentStatus === "PAID") return false;
+    if (b.paymentStatus !== "UNPAID") throw new BookingError("این رزرو در حال بازپرداخت است.");
+    await postManualPayment(tx, { bookingId: id, amountRials: BigInt(b.priceRials), reason: reason.trim(), actorId: actor.id });
+    await tx.booking.update({ where: { id }, data: { paymentStatus: "PAID" } });
+    return true;
+  }, TX_OPTS);
+  if (changed) await audit({ action: "booking.payment_recorded", actorId: actor.id, targetType: "Booking", targetId: id, ip: actor.ip, meta: { to: "PAID", manual: true, reason } });
+  if (changed) await settleBookingSafely(id);
 }
 
 /** Moves AWAITING_FINAL_CONFIRMATION bookings older than the setting to COMPLETED (off by default; for a cron job). */

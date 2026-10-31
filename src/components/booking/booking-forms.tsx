@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { addBookingPhotoAction, changeBookingStatusAction, setPaymentStatusAction } from "@/lib/booking/actions";
+import { addBookingPhotoAction, changeBookingStatusAction, recordManualPaymentAction } from "@/lib/booking/actions";
 import type { FormState } from "@/lib/form";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
-import { Field, Select, TextArea } from "@/components/ui/field";
+import { Field, TextArea } from "@/components/ui/field";
 import { FormAlerts } from "@/components/ui/form-alerts";
 import { ImageInput } from "@/components/admin/image-input";
 
@@ -88,21 +88,16 @@ export function BookingPhotoForm({ id, kind }: { id: string; kind: "BEFORE" | "A
 const PAYMENT_LABELS = { UNPAID: "پرداخت‌نشده", PAID: "پرداخت‌شده (ثبت دستی)", REFUND_PENDING: "در انتظار بازپرداخت", REFUNDED: "بازپرداخت‌شده" } as const;
 export { PAYMENT_LABELS };
 
-export function PaymentStatusForm({ id, status }: { id: string; status: keyof typeof PAYMENT_LABELS }) {
-  const [state, run, pending] = useActionState<FormState, FormData>(setPaymentStatusAction, undefined);
+/** Admin: record a payment made at the salon (UNPAID only). Refunds are handled in the finance section. */
+export function ManualPaymentForm({ id }: { id: string }) {
+  const [state, run, pending] = useActionState<FormState, FormData>(recordManualPaymentAction, undefined);
   return (
     <ActionForm action={run} className="space-y-3" data-testid="payment-form">
       <FormAlerts state={state} />
       <input type="hidden" name="id" value={id} />
-      <Select id="paymentStatus" name="paymentStatus" label="وضعیت پرداخت (فقط ثبت؛ درگاه پرداخت هنوز وصل نیست)" defaultValue={status}>
-        {Object.entries(PAYMENT_LABELS).map(([k, v]) => (
-          <option key={k} value={k}>
-            {v}
-          </option>
-        ))}
-      </Select>
+      <Field id="manual-reason" name="reason" label="ثبت پرداخت حضوری (توضیح، مثل «نقدی در سالن»)" required maxLength={300} />
       <Button type="submit" size="sm" variant="secondary" disabled={pending}>
-        ثبت وضعیت پرداخت
+        ثبت پرداخت دستی
       </Button>
     </ActionForm>
   );

@@ -133,17 +133,18 @@ export async function addBookingPhotoAction(_p: FormState, fd: FormData): Promis
   return ok("عکس اضافه شد.");
 }
 
-export async function setPaymentStatusAction(_p: FormState, fd: FormData): Promise<FormState> {
+/** Admin records a payment made at the salon (reason required; creates a ledger entry). */
+export async function recordManualPaymentAction(_p: FormState, fd: FormData): Promise<FormState> {
   const me = await who(["SUPER_ADMIN"]);
-  const parsed = z.object({ id: idSchema, paymentStatus: z.enum(["UNPAID", "PAID", "REFUND_PENDING", "REFUNDED"]) }).safeParse({ id: fd.get("id"), paymentStatus: fd.get("paymentStatus") });
-  if (!parsed.success) return { error: FAILED };
+  const id = idSchema.safeParse(fd.get("id"));
+  if (!id.success) return { error: FAILED };
   try {
-    await svc.setPaymentStatus(parsed.data.id, parsed.data.paymentStatus, me);
+    await svc.recordManualBookingPayment(id.data, String(fd.get("reason") ?? "").slice(0, 300), me);
   } catch (e) {
     return failure(e);
   }
   refresh();
-  return ok("وضعیت پرداخت ثبت شد.");
+  return ok("پرداخت ثبت شد.");
 }
 
 // ---- Schedules (stylist for self, admin for anyone) ----

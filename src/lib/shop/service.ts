@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { Prisma } from "@/generated/prisma/client";
 import { checkOrderTransition, type OrderParty, type OrderStatusName } from "./order-state";
+import { postManualPayment } from "@/lib/payments/service";
 
 export class ShopError extends Error {}
 
@@ -125,13 +126,13 @@ export async function getOrderForViewer(id: string, a: Actor) {
 }
 
 /** Status change on the locked order row; restocks once when goods were never handed over. */
-export async function changeOrderStatus(id: string, to: OrderStatusName, actor: Actor, reason: string | null = null) {
+export async function changeOrderStatus(id: string, to: OrderStatusName, actor: Actor, reason: string | null = null, opts: { viaFinance?: boolean } = {}) {
   const r = await db.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: string; customerId: string; status: OrderStatusName; fulfillment: "PICKUP" | "DELIVERY"; stockRestored: number | boolean }[]>`SELECT id, customerId, status, fulfillment, stockRestored FROM \`Order\` WHERE id = ${id} FOR UPDATE`;
     const o = rows[0];
     const party = o && partyFor(o, actor);
     if (!o || !party) throw new ShopError("سفارش پیدا نشد.");
-    const check = checkOrderTransition(o.status, to, party, { fulfillment: o.fulfillment, reason });
+    const check = checkOrderTransition(o.status, to, party, { fulfillment: o.fulfillment, reason, viaFinance: opts.viaFinance });
     if (!check.ok) throw new ShopError(check.error);
     if (check.noop) return { changed: false, from: o.status };
     let restore = false;
@@ -139,6 +140,10 @@ export async function changeOrderStatus(id: string, to: OrderStatusName, actor: 
       const items = await tx.orderItem.findMany({ where: { orderId: id } });
       for (const i of items) await tx.product.updateMany({ where: { id: i.productId, stock: { not: null } }, data: { stock: { increment: i.quantity } } });
       restore = true;
+    }
+    if (to === "PAID") {
+      const { totalRials } = await tx.order.findUniqueOrThrow({ where: { id }, select: { totalRials: true } });
+      await postManualPayment(tx, { orderId: id, amountRials: totalRials, reason: reason ?? "", actorId: actor.id });
     }
     await tx.order.update({ where: { id }, data: { status: to, ...(restore ? { stockRestored: true } : {}) } });
     await tx.orderStatusHistory.create({ data: { orderId: id, fromStatus: o.status, toStatus: to, actorId: actor.id, reason: reason?.trim().slice(0, 500) || null } });

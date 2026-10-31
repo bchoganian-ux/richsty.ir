@@ -126,17 +126,29 @@ describe("order status changes", () => {
     const p = await product({ stock: 2 });
     await shop.updateCart(p.id, 1, c);
     const o = await shop.checkout(pickup, c);
-    await expect(shop.changeOrderStatus(o.id, "PAID", c)).rejects.toThrow(shop.ShopError);
-    for (const to of ["PAID", "PROCESSING", "READY_FOR_PICKUP", "DELIVERED"] as const) await shop.changeOrderStatus(o.id, to, admin);
+    await expect(shop.changeOrderStatus(o.id, "PAID", c, "x")).rejects.toThrow(shop.ShopError);
+    await expect(shop.changeOrderStatus(o.id, "PAID", admin)).rejects.toThrow(/دلیل/); // manual payment needs a reason
+    await shop.changeOrderStatus(o.id, "PAID", admin, "نقدی در سالن");
+    for (const to of ["PROCESSING", "READY_FOR_PICKUP", "DELIVERED"] as const) await shop.changeOrderStatus(o.id, to, admin);
     expect((await db.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("DELIVERED");
     expect((await db.product.findUniqueOrThrow({ where: { id: p.id } })).stock).toBe(1);
+    // The manual payment is in the ledger (cash -> salon revenue).
+    const manual = await db.ledgerTransaction.findUniqueOrThrow({ where: { idempotencyKey: `manual:order:${o.id}` }, include: { entries: true } });
+    expect(manual.type).toBe("MANUAL_PAYMENT");
+    expect(manual.entries.reduce((s, e) => s + e.amount, 0n)).toBe(0n);
 
     await shop.updateCart(p.id, 1, c);
     const o2 = await shop.checkout(pickup, c);
-    await shop.changeOrderStatus(o2.id, "PAID", admin);
+    await shop.changeOrderStatus(o2.id, "PAID", admin, "کارت‌خوان");
     await expect(shop.changeOrderStatus(o2.id, "REFUND_PENDING", admin)).rejects.toThrow(/دلیل/);
     await shop.changeOrderStatus(o2.id, "REFUND_PENDING", admin, "مشتری انصراف داد");
-    await shop.changeOrderStatus(o2.id, "REFUNDED", admin);
+    // REFUNDED only through the finance refund service (which posts the ledger refund once).
+    await expect(shop.changeOrderStatus(o2.id, "REFUNDED", admin)).rejects.toThrow(/بازپرداخت/);
+    const { completeRefund } = await import("@/lib/finance/settlements");
+    expect(await completeRefund({ kind: "order", id: o2.id }, "EXTERNAL", "واریز کارت", admin)).toBe(true);
+    expect(await completeRefund({ kind: "order", id: o2.id }, "EXTERNAL", "دوباره", admin)).toBe(false);
+    expect((await db.order.findUniqueOrThrow({ where: { id: o2.id } })).status).toBe("REFUNDED");
+    expect(await db.ledgerTransaction.count({ where: { type: "REFUND", orderId: o2.id } })).toBe(1);
     expect((await db.product.findUniqueOrThrow({ where: { id: p.id } })).stock).toBe(1);
   });
 

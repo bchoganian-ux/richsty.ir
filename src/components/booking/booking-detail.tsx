@@ -7,14 +7,16 @@ import { AdminPageHeader } from "@/components/admin/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { StatusBadge, whenLabel } from "./booking-list";
-import { BookingPhotoForm, PaymentStatusForm, PAYMENT_LABELS, TransitionButton } from "./booking-forms";
+import { BookingPhotoForm, ManualPaymentForm, PAYMENT_LABELS, TransitionButton } from "./booking-forms";
+import { PayButton } from "@/components/payments/pay-button";
+import { BookingFinancePanel } from "@/components/finance/booking-finance";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getBookingForViewer>>>;
 
 const DANGER = new Set(["REJECTED", "CANCELLED", "NO_SHOW"]);
 
 /** Shared booking page for customer, assigned stylist and admin. Buttons come from the transition table. */
-export function BookingDetail({ data, unit, back, notice, customerConfirmRequired }: { data: Data; unit: PriceUnitName; back: string; notice?: string; customerConfirmRequired: boolean }) {
+export function BookingDetail({ data, unit, back, notice, customerConfirmRequired, onlinePayment }: { data: Data; unit: PriceUnitName; back: string; notice?: string; customerConfirmRequired: boolean; onlinePayment: boolean }) {
   const { booking: b, party } = data;
   const actions = availableTransitions(b.status, party).filter((t) => {
     if (t.to === "RESCHEDULE_REQUESTED") return false; // separate page (needs a new time)
@@ -85,7 +87,11 @@ export function BookingDetail({ data, unit, back, notice, customerConfirmRequire
           {party === "CUSTOMER" && ["PENDING_STYLIST_REVIEW", "AWAITING_APPOINTMENT", "RESCHEDULE_REQUESTED"].includes(b.status) && (
             <p className="text-xs text-muted">لغو یا تغییر زمان تا مهلت تعیین‌شده قبل از نوبت ممکن است؛ بعد از آن با مجموعه تماس بگیرید. هزینه‌ای به‌طور خودکار کسر نمی‌شود.</p>
           )}
-          {party === "ADMIN" && <PaymentStatusForm id={b.id} status={b.paymentStatus} />}
+          {party === "CUSTOMER" && b.paymentStatus === "UNPAID" && !["REJECTED", "CANCELLED", "NO_SHOW"].includes(b.status) && (
+            <PayButton purpose="BOOKING" id={b.id} enabled={onlinePayment} />
+          )}
+          {party === "ADMIN" && b.paymentStatus === "UNPAID" && <ManualPaymentForm id={b.id} />}
+          {party === "ADMIN" && <BookingFinancePanel bookingId={b.id} status={b.status} paymentStatus={b.paymentStatus} />}
         </Card>
       </div>
 

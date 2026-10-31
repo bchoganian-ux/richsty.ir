@@ -7,6 +7,9 @@ import { cn } from "@/lib/cn";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { Card } from "@/components/ui/card";
 import { OrderTransitionButton } from "./shop-forms";
+import { PayButton } from "@/components/payments/pay-button";
+import { CompleteRefundForm } from "@/components/finance/finance-forms";
+import { Alert } from "@/components/ui/alert";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getOrderForViewer>>>;
 const DANGER = new Set(["CANCELLED", "REFUND_PENDING"]);
@@ -23,7 +26,7 @@ export function OrderStatusBadge({ status }: { status: OrderStatusName }) {
 export const shortId = (id: string) => id.slice(-8).toUpperCase();
 
 /** Order page for its customer and for admins. Buttons come from the order transition table. */
-export function OrderDetail({ data, unit, back }: { data: Data; unit: PriceUnitName; back: string }) {
+export function OrderDetail({ data, unit, back, onlinePayment, notice }: { data: Data; unit: PriceUnitName; back: string; onlinePayment: boolean; notice?: string }) {
   const { order: o, party } = data;
   const actions = availableOrderTransitions(o.status, party, o.fulfillment);
   return (
@@ -33,6 +36,11 @@ export function OrderDetail({ data, unit, back }: { data: Data; unit: PriceUnitN
           بازگشت به فهرست
         </Link>
       </AdminPageHeader>
+      {notice && (
+        <div className="mb-4">
+          <Alert>{notice}</Alert>
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="space-y-3" data-testid="order-detail">
           <OrderStatusBadge status={o.status} />
@@ -71,9 +79,8 @@ export function OrderDetail({ data, unit, back }: { data: Data; unit: PriceUnitN
               ))}
             </div>
           )}
-          {o.status === "PENDING_PAYMENT" && (
-            <p className="text-xs text-muted">پرداخت آنلاین هنوز فعال نیست؛ پرداخت پس از هماهنگی با مجموعه توسط مدیر ثبت می‌شود.</p>
-          )}
+          {o.status === "PENDING_PAYMENT" && party === "CUSTOMER" && <PayButton purpose="ORDER" id={o.id} enabled={onlinePayment} />}
+          {o.status === "REFUND_PENDING" && party === "ADMIN" && <CompleteRefundForm kind="order" id={o.id} />}
         </Card>
       </div>
       <Card className="mt-6 space-y-3">

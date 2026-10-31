@@ -16,19 +16,20 @@ export const ORDER_STATUS_LABELS: Record<OrderStatusName, string> = {
 };
 
 export type OrderParty = "CUSTOMER" | "ADMIN";
-type Ctx = { fulfillment: "PICKUP" | "DELIVERY"; reason?: string | null };
+type Ctx = { fulfillment: "PICKUP" | "DELIVERY"; reason?: string | null; viaFinance?: boolean };
 
-type Rule = { from: OrderStatusName; to: OrderStatusName; parties: OrderParty[]; label: string; check?: (c: Ctx) => string | null; reasonRequired?: boolean; restock?: boolean };
+type Rule = { from: OrderStatusName; to: OrderStatusName; parties: OrderParty[]; label: string; check?: (c: Ctx) => string | null; reasonRequired?: boolean; restock?: boolean; financeOnly?: boolean };
 
 const delivery = (c: Ctx) => (c.fulfillment === "DELIVERY" ? null : "این سفارش تحویل حضوری است.");
 const pickup = (c: Ctx) => (c.fulfillment === "PICKUP" ? null : "این سفارش ارسالی است.");
 
 /**
- * PAID is recorded manually by an admin until a payment gateway exists (Phase Five).
+ * PAID: set by a verified online payment (payments service) or recorded manually by an admin with a reason
+ * (posts a MANUAL_PAYMENT ledger entry). REFUNDED: only through the finance refund service (posts the refund).
  * `restock`: goods were never handed over, so the reserved stock goes back (once per order).
  */
 export const ORDER_TRANSITIONS: Rule[] = [
-  { from: "PENDING_PAYMENT", to: "PAID", parties: ["ADMIN"], label: "ثبت پرداخت (دستی)" },
+  { from: "PENDING_PAYMENT", to: "PAID", parties: ["ADMIN"], label: "ثبت پرداخت (دستی)", reasonRequired: true },
   { from: "PENDING_PAYMENT", to: "CANCELLED", parties: ["CUSTOMER", "ADMIN"], label: "لغو سفارش", restock: true },
   { from: "PAID", to: "PROCESSING", parties: ["ADMIN"], label: "شروع آماده‌سازی" },
   { from: "PAID", to: "REFUND_PENDING", parties: ["ADMIN"], label: "لغو و بازپرداخت", reasonRequired: true, restock: true },
@@ -37,7 +38,7 @@ export const ORDER_TRANSITIONS: Rule[] = [
   { from: "PROCESSING", to: "REFUND_PENDING", parties: ["ADMIN"], label: "لغو و بازپرداخت", reasonRequired: true, restock: true },
   { from: "SHIPPED", to: "DELIVERED", parties: ["ADMIN"], label: "ثبت تحویل" },
   { from: "READY_FOR_PICKUP", to: "DELIVERED", parties: ["ADMIN"], label: "ثبت تحویل" },
-  { from: "REFUND_PENDING", to: "REFUNDED", parties: ["ADMIN"], label: "ثبت بازپرداخت انجام‌شده" },
+  { from: "REFUND_PENDING", to: "REFUNDED", parties: ["ADMIN"], label: "ثبت بازپرداخت انجام‌شده", financeOnly: true },
 ];
 
 export type OrderCheck = { ok: true; noop: true } | { ok: true; noop: false; rule: Rule } | { ok: false; error: string };
@@ -49,10 +50,11 @@ export function checkOrderTransition(from: OrderStatusName, to: OrderStatusName,
   if (!rule) return { ok: false, error: "این تغییر وضعیت مجاز نیست." };
   if (!rule.parties.includes(party)) return { ok: false, error: "شما اجازه این تغییر وضعیت را ندارید." };
   if (rule.reasonRequired && !c.reason?.trim()) return { ok: false, error: "دلیل را وارد کنید." };
+  if (rule.financeOnly && !c.viaFinance) return { ok: false, error: "بازپرداخت را از فرم «بازپرداخت» ثبت کنید (ثبت در دفتر مالی)." };
   const err = rule.check?.(c);
   return err ? { ok: false, error: err } : { ok: true, noop: false, rule };
 }
 
 export function availableOrderTransitions(from: OrderStatusName, party: OrderParty, fulfillment: "PICKUP" | "DELIVERY") {
-  return ORDER_TRANSITIONS.filter((r) => r.from === from && r.parties.includes(party) && !r.check?.({ fulfillment }));
+  return ORDER_TRANSITIONS.filter((r) => r.from === from && r.parties.includes(party) && !r.financeOnly && !r.check?.({ fulfillment }));
 }
