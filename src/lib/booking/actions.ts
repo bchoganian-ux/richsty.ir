@@ -14,6 +14,7 @@ import { toAsciiDigits } from "@/lib/validation";
 import { BOOKING_STATUSES } from "./state-machine";
 import { fromTehran, hhmmToMinutes, isDateString } from "./time";
 import * as svc from "./service";
+import { setConsent } from "@/lib/portfolio/service";
 
 const FAILED = "انجام نشد. دوباره تلاش کنید.";
 const FIX_ERRORS = "لطفاً خطاهای فرم را برطرف کنید.";
@@ -81,6 +82,14 @@ export async function createBookingAction(_p: FormState, fd: FormData): Promise<
     } catch (e) {
       photoFailed = true;
       if (!(e instanceof UploadError || e instanceof svc.BookingError)) logger.error("booking photo failed", { error: e });
+    }
+  }
+  // Publication consent is a separate, explicit opt-in (unchecked by default).
+  if (fd.get("portfolioConsent") === "on") {
+    try {
+      await setConsent(id, { scope: "PUBLIC_PORTFOLIO", allowFaceVisible: false }, me);
+    } catch (e) {
+      logger.error("consent at booking failed", { error: e });
     }
   }
   refresh();

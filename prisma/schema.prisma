@@ -65,6 +65,11 @@ model User {
   ticketEvents       TicketEvent[]
   ticketAttachments  TicketAttachment[]
   notifications      Notification[]
+  consents           PortfolioConsent[]
+  consentTexts       ConsentText[]
+  portfolioStylist   PortfolioEntry[]      @relation("PortfolioStylist")
+  portfolioPublished PortfolioEntry[]      @relation("PortfolioPublisher")
+  blogPosts          BlogPost[]
   orders             Order[]
   orderHistory       OrderStatusHistory[]
   loginChallenges LoginChallenge[]
@@ -176,6 +181,8 @@ enum HomeSectionType {
   TEAM
   CTA
   CONTACT
+  PORTFOLIO
+  LATEST_POSTS
 }
 
 enum UploadVisibility {
@@ -236,6 +243,11 @@ model Upload {
   catalogImages CatalogImage[]
   bookingPhotos BookingPhoto[]
   ticketAttachments TicketAttachment[]
+  portfolioBefore   PortfolioEntry[] @relation("PortfolioBefore")
+  portfolioAfter    PortfolioEntry[] @relation("PortfolioAfter")
+  portfolioPubBefore PortfolioEntry[] @relation("PortfolioPublicBefore")
+  portfolioPubAfter  PortfolioEntry[] @relation("PortfolioPublicAfter")
+  blogPosts         BlogPost[]
 }
 
 model TeamMember {
@@ -343,6 +355,7 @@ model ServiceCategory {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   services    Service[]
+  portfolio   PortfolioEntry[]
 
   @@index([isActive, sortOrder])
 }
@@ -559,6 +572,8 @@ model Booking {
   ledgerTransactions LedgerTransaction[]
   settlement         Settlement?
   tickets            Ticket[]
+  consents           PortfolioConsent[]
+  portfolioEntry     PortfolioEntry?
 
   @@index([stylistId, startsAt])
   @@index([customerId, startsAt])
@@ -959,4 +974,150 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@index([userId, createdAt])
+}
+
+// ---- Phase Seven: consent-aware portfolio + blog ----
+
+enum ConsentScope {
+  INTERNAL_ONLY // salon may keep the photos for internal use only
+  CUSTOMER_VISIBLE // may be shown to the customer (their own dashboard), never public
+  PUBLIC_PORTFOLIO // may be published in the public portfolio (still needs admin approval)
+}
+
+/// Publication consent (separate from consent to the service). Changing scope withdraws the old row and adds a new one.
+model PortfolioConsent {
+  id               String       @id @default(cuid())
+  customerId       String
+  bookingId        String
+  scope            ConsentScope
+  allowFaceVisible Boolean      @default(false)
+  textVersion      Int
+  grantedAt        DateTime     @default(now())
+  withdrawnAt      DateTime?
+  ipHash           String?      @db.VarChar(64)
+  customer         User         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  booking          Booking      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  entries          PortfolioEntry[]
+
+  @@index([bookingId, withdrawnAt])
+  @@index([customerId])
+}
+
+/// Versioned consent text (admin edits create a new version; old versions stay for the record).
+model ConsentText {
+  id          String   @id @default(cuid())
+  version     Int      @unique
+  body        String   @db.Text
+  createdById String?
+  createdAt   DateTime @default(now())
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+/// Singleton id portfolio.
+model PortfolioSetting {
+  id                 String   @id @default("portfolio") @db.VarChar(16)
+  autoPublish        Boolean  @default(false) // publish automatically when PUBLIC_PORTFOLIO consent exists
+  defaultDescription String?  @db.VarChar(500)
+  updatedAt          DateTime @updatedAt
+}
+
+enum PortfolioStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+  WITHDRAWN // consent withdrawn: never publishable again; kept as a record
+}
+
+enum PortfolioSource {
+  AUTO // from a completed booking
+  MANUAL // uploaded by an admin with a consent declaration
+}
+
+model PortfolioEntry {
+  id                String           @id @default(cuid())
+  source            PortfolioSource
+  bookingId         String?          @unique
+  consentId         String?
+  serviceName       String           @db.VarChar(120)
+  categoryId        String?
+  stylistId         String?
+  completedAt       DateTime
+  description       String?          @db.VarChar(1000)
+  status            PortfolioStatus  @default(DRAFT)
+  sortOrder         Int              @default(0)
+  beforeUploadId    String // PRIVATE original
+  afterUploadId     String // PRIVATE original
+  publicBeforeId    String? // PUBLIC re-encoded copy, only while published
+  publicAfterId     String?
+  manualDeclaration String?          @db.VarChar(500) // required for MANUAL entries
+  publishedAt       DateTime?
+  publishedById     String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  booking           Booking?         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  consent           PortfolioConsent? @relation(fields: [consentId], references: [id], onDelete: SetNull)
+  category          ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  stylist           User?            @relation("PortfolioStylist", fields: [stylistId], references: [id], onDelete: SetNull)
+  publishedBy       User?            @relation("PortfolioPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  beforeUpload      Upload           @relation("PortfolioBefore", fields: [beforeUploadId], references: [id], onDelete: Restrict)
+  afterUpload       Upload           @relation("PortfolioAfter", fields: [afterUploadId], references: [id], onDelete: Restrict)
+  publicBefore      Upload?          @relation("PortfolioPublicBefore", fields: [publicBeforeId], references: [id], onDelete: SetNull)
+  publicAfter       Upload?          @relation("PortfolioPublicAfter", fields: [publicAfterId], references: [id], onDelete: SetNull)
+
+  @@index([status, sortOrder])
+  @@index([categoryId])
+}
+
+enum BlogStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model BlogCategory {
+  id        String     @id @default(cuid())
+  name      String     @db.VarChar(100)
+  slug      String     @unique @db.VarChar(80)
+  sortOrder Int        @default(0)
+  posts     BlogPost[]
+}
+
+model BlogTag {
+  id    String        @id @default(cuid())
+  name  String        @db.VarChar(60)
+  slug  String        @unique @db.VarChar(80)
+  posts BlogPostTag[]
+}
+
+model BlogPost {
+  id              String        @id @default(cuid())
+  title           String        @db.VarChar(150)
+  slug            String        @unique @db.VarChar(80)
+  excerpt         String?       @db.VarChar(300)
+  body            String        @db.Text // limited Markdown, rendered escaped
+  featuredImageId String?
+  authorId        String?
+  categoryId      String?
+  status          BlogStatus    @default(DRAFT)
+  publishedAt     DateTime?
+  seoTitle        String?       @db.VarChar(70)
+  seoDescription  String?       @db.VarChar(170)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  featuredImage   Upload?       @relation(fields: [featuredImageId], references: [id], onDelete: SetNull)
+  author          User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  category        BlogCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags            BlogPostTag[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId])
+}
+
+model BlogPostTag {
+  postId String
+  tagId  String
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
 }

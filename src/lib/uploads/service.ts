@@ -40,9 +40,13 @@ export async function processImage(buf: Buffer) {
 
 /** Validates and stores an admin-uploaded public image. Callers must have checked the role. */
 export async function saveImageUpload(file: File, alt: string, actor: { id: string; ip?: string | null }, opts: { visibility?: "PUBLIC" | "PRIVATE" } = {}) {
-  const visibility = opts.visibility ?? "PUBLIC";
   if (file.size > MAX_UPLOAD_BYTES) throw new UploadError("حجم تصویر باید حداکثر ۵ مگابایت باشد."); // before reading it
-  const img = await processImage(Buffer.from(await file.arrayBuffer()));
+  return saveImageBuffer(Buffer.from(await file.arrayBuffer()), alt, actor, opts.visibility ?? "PUBLIC");
+}
+
+/** Validates, re-encodes (metadata stripped) and stores an image under a new random name. */
+async function saveImageBuffer(buf: Buffer, alt: string, actor: { id: string | null; ip?: string | null }, visibility: "PUBLIC" | "PRIVATE") {
+  const img = await processImage(buf);
   const name = randomBytes(16).toString("hex");
   const mainName = `${name}.webp`;
   const thumbName = `${name}-thumb.webp`;
@@ -53,15 +57,25 @@ export async function saveImageUpload(file: File, alt: string, actor: { id: stri
   const upload = await db.upload.create({
     data: { path: mainName, thumbPath: thumbName, mime: "image/webp", width: img.width, height: img.height, bytes: img.main.length, alt, visibility, uploadedById: actor.id },
   });
-  await audit({ action: "upload.created", actorId: actor.id, targetType: "Upload", targetId: upload.id, ip: actor.ip, meta: { bytes: upload.bytes, width: upload.width, height: upload.height } });
+  await audit({ action: "upload.created", actorId: actor.id, targetType: "Upload", targetId: upload.id, ip: actor.ip, meta: { bytes: upload.bytes, width: upload.width, height: upload.height, visibility } });
   return upload;
 }
 
+/**
+ * Public copy of a PRIVATE upload: decoded and re-encoded again (no metadata), new random file name,
+ * separate Upload row. The private original is never exposed or moved.
+ */
+export async function makePublicCopy(privateUploadId: string, alt: string, actor: { id: string | null; ip?: string | null }) {
+  const buf = await readPrivateUpload(privateUploadId);
+  if (!buf) throw new UploadError("تصویر اصلی پیدا نشد.");
+  return saveImageBuffer(buf, alt, actor, "PUBLIC");
+}
+
 /** Removes an upload that nothing references any more (row + files). */
-export async function deleteUploadIfUnused(id: string | null | undefined, actor: { id: string; ip?: string | null }) {
+export async function deleteUploadIfUnused(id: string | null | undefined, actor: { id: string | null; ip?: string | null }) {
   if (!id) return;
-  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true, catalogImages: true, bookingPhotos: true, ticketAttachments: true } } } });
-  if (!u || u._count.teamMembers > 0 || u._count.badges > 0 || u._count.catalogImages > 0 || u._count.bookingPhotos > 0 || u._count.ticketAttachments > 0) return;
+  const u = await db.upload.findUnique({ where: { id }, include: { _count: { select: { teamMembers: true, badges: true, catalogImages: true, bookingPhotos: true, ticketAttachments: true, portfolioBefore: true, portfolioAfter: true, portfolioPubBefore: true, portfolioPubAfter: true, blogPosts: true } } } });
+  if (!u || u._count.teamMembers > 0 || u._count.badges > 0 || u._count.catalogImages > 0 || u._count.bookingPhotos > 0 || u._count.ticketAttachments > 0 || u._count.portfolioBefore + u._count.portfolioAfter + u._count.portfolioPubBefore + u._count.portfolioPubAfter + u._count.blogPosts > 0) return;
   await db.upload.delete({ where: { id } });
   // Both folders: a file must never survive its row, whatever its visibility was when stored.
   for (const f of [u.path, u.thumbPath]) if (f && isSafeMediaName(f)) for (const dir of [publicUploadDir(), privateUploadDir()]) await rm(path.join(dir, f), { force: true });

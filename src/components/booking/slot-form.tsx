@@ -5,7 +5,7 @@ import { createBookingAction, requestRescheduleAction } from "@/lib/booking/acti
 import type { FormState } from "@/lib/form";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
-import { TextArea } from "@/components/ui/field";
+import { Checkbox, TextArea } from "@/components/ui/field";
 import { FormAlerts } from "@/components/ui/form-alerts";
 import { ImageInput } from "@/components/admin/image-input";
 
@@ -42,6 +42,10 @@ export function BookingSlotForm({ slots, hidden }: { slots: SlotOption[]; hidden
       <Slots slots={slots} />
       <TextArea id="booking-note" name="note" label="یادداشت برای آرایشگر (اختیاری)" rows={2} maxLength={1000} error={err.note} />
       <ImageInput prefix="booking" fileName="photo" altName="photoAlt" label="عکس فعلی مو/پوست (اختیاری، خصوصی)" current={null} fileError={err.photo} altError={err.photoAlt} />
+      <div className="rounded-xl border border-border p-3 text-sm">
+        <Checkbox id="portfolio-consent" name="portfolioConsent" label="اجازه می‌دهم عکس قبل و بعد این نوبت (پس از تأیید مدیر) در نمونه‌کارهای سایت منتشر شود. (اختیاری)" />
+        <p className="mt-1 text-xs text-muted">نام و اطلاعات شما هرگز نمایش داده نمی‌شود و هر زمان می‌توانید این اجازه را از صفحه نوبت لغو کنید.</p>
+      </div>
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? "در حال ثبت…" : "ثبت رزرو"}
       </Button>

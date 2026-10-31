@@ -73,7 +73,22 @@ export type AuditAction =
   | "ticket.internal_note"
   | "ticket.status_changed"
   | "ticket.assigned"
-  | "ticket.category_saved";
+  | "ticket.category_saved"
+  | "consent.granted"
+  | "consent.withdrawn"
+  | "consent.text_updated"
+  | "portfolio.created"
+  | "portfolio.published"
+  | "portfolio.unpublished"
+  | "portfolio.withdrawn"
+  | "portfolio.updated"
+  | "portfolio.deleted"
+  | "portfolio.settings_updated"
+  | "blog.saved"
+  | "blog.published"
+  | "blog.unpublished"
+  | "blog.deleted"
+  | "blog.taxonomy_saved";
 
 export async function audit(entry: {
   action: AuditAction;

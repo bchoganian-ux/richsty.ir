@@ -10,7 +10,7 @@ export const PAGE_KIND_LABELS: Record<PageKindName, string> = { ABOUT: "دربا
 /** Pages with a fixed slug and route; they cannot be deleted or renamed. */
 export const SYSTEM_PAGES = { ABOUT: "about", CONTACT: "contact" } as const;
 
-export const HOME_SECTION_TYPES = ["HERO", "INTRO", "SERVICES_PLACEHOLDER", "TEAM", "CTA", "CONTACT"] as const;
+export const HOME_SECTION_TYPES = ["HERO", "INTRO", "SERVICES_PLACEHOLDER", "TEAM", "CTA", "CONTACT", "PORTFOLIO", "LATEST_POSTS"] as const;
 export type HomeSectionTypeName = (typeof HOME_SECTION_TYPES)[number];
 export const HOME_SECTION_LABELS: Record<HomeSectionTypeName, string> = {
   HERO: "بخش اصلی (بالای صفحه)",
@@ -19,6 +19,8 @@ export const HOME_SECTION_LABELS: Record<HomeSectionTypeName, string> = {
   TEAM: "تیم ما",
   CTA: "دعوت به اقدام",
   CONTACT: "اطلاعات تماس",
+  PORTFOLIO: "نمونه‌کارها (اسلایدر)",
+  LATEST_POSTS: "آخرین مطالب وبلاگ",
 };
 
 export const MAX_PAGE_BODY = 20000;

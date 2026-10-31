@@ -4,6 +4,7 @@ import { audit } from "@/lib/audit";
 import { saveImageUpload } from "@/lib/uploads/service";
 import { postManualPayment } from "@/lib/payments/service";
 import { settleBookingSafely } from "@/lib/finance/settlements";
+import { createDraftSafely } from "@/lib/portfolio/service";
 import { Prisma } from "@/generated/prisma/client";
 import { computeSlots, validateRanges, type MinuteRange, type TimeRange } from "./availability";
 import { notify } from "@/lib/notifications/service";
@@ -267,7 +268,10 @@ export async function changeStatus(
   if (result.changed)
     await audit({ action: "booking.status_changed", actorId: actor.id, targetType: "Booking", targetId: id, ip: actor.ip, meta: { from: result.from, to, reason: opts.reason ?? null } });
   // Completed + paid + commission configured -> stylist settlement (idempotent; never blocks the status change).
-  if (result.changed && to === "COMPLETED") await settleBookingSafely(id);
+  if (result.changed && to === "COMPLETED") {
+    await settleBookingSafely(id);
+    await createDraftSafely(id); // portfolio DRAFT if it has before + after photos (never published without consent)
+  }
   return result;
 }
 
