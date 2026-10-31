@@ -3,7 +3,6 @@ import { CalendarCheck, LifeBuoy, ShoppingBag, Wallet } from "lucide-react";
 import { requireRolePage } from "@/lib/auth/guard";
 import { Forbidden } from "@/components/forbidden";
 import { AdminPageHeader } from "@/components/admin/page-header";
-import { EmptyState } from "@/components/dashboard/empty-state";
 import { LinkCard } from "@/components/dashboard/link-card";
 import { db } from "@/lib/db";
 import { FINAL_STATUSES } from "@/lib/booking/state-machine";
@@ -25,7 +24,7 @@ export default async function AccountPage() {
         <LinkCard href="/account/bookings" icon={CalendarCheck} title="نوبت‌های من" text={open ? `${toPersianDigits(String(open))} نوبت باز` : "نوبت بازی ندارید. از «رزرو نوبت» وقت بگیرید."} testId="overview-bookings" />
         <LinkCard href="/account/orders" icon={ShoppingBag} title="سفارش‌های من" text={orders ? `${toPersianDigits(String(orders))} سفارش در جریان` : "سفارش در جریانی ندارید."} testId="overview-orders" />
         <LinkCard href="/account/wallet" icon={Wallet} title="کیف پول و پرداخت‌ها" text="موجودی کیف پول، تراکنش‌ها و پرداخت‌های آنلاین." testId="overview-wallet" />
-        <EmptyState icon={LifeBuoy} title="تیکت‌های پشتیبانی" text="درخواست‌های پشتیبانی و پاسخ‌ها اینجا نمایش داده می‌شود." phase="فازهای بعدی (پشتیبانی)" />
+        <LinkCard href="/account/tickets" icon={LifeBuoy} title="پشتیبانی" text="ثبت تیکت درباره نوبت‌ها، سفارش‌ها یا سؤال عمومی." testId="overview-tickets" />
       </div>
     </>
   );

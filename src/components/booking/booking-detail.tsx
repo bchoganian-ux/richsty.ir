@@ -87,6 +87,11 @@ export function BookingDetail({ data, unit, back, notice, customerConfirmRequire
           {party === "CUSTOMER" && ["PENDING_STYLIST_REVIEW", "AWAITING_APPOINTMENT", "RESCHEDULE_REQUESTED"].includes(b.status) && (
             <p className="text-xs text-muted">لغو یا تغییر زمان تا مهلت تعیین‌شده قبل از نوبت ممکن است؛ بعد از آن با مجموعه تماس بگیرید. هزینه‌ای به‌طور خودکار کسر نمی‌شود.</p>
           )}
+          {party === "CUSTOMER" && (
+            <Link href={`/account/tickets/new?related=booking:${b.id}`} className="inline-block text-sm text-accent-text underline underline-offset-4" data-testid="ticket-about-booking">
+              ثبت تیکت درباره این نوبت
+            </Link>
+          )}
           {party === "CUSTOMER" && b.paymentStatus === "UNPAID" && !["REJECTED", "CANCELLED", "NO_SHOW"].includes(b.status) && (
             <PayButton purpose="BOOKING" id={b.id} enabled={onlinePayment} />
           )}

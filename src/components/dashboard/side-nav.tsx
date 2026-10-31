@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  Bell,
+  LifeBuoy,
   Landmark,
   Wallet,
   CalendarCheck,
@@ -34,6 +36,7 @@ type Item = { href: string; label: string; icon: LucideIcon; group?: string };
 const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
   admin: [
     { href: "/admin", label: "داشبورد", icon: LayoutDashboard },
+    { href: "/admin/tickets", label: "تیکت‌ها", icon: LifeBuoy, group: "پشتیبانی" },
     { href: "/admin/bookings", label: "رزروها", icon: CalendarCheck, group: "رزرو و فروش" },
     { href: "/admin/orders", label: "سفارش‌ها", icon: ShoppingBag },
     { href: "/admin/schedules", label: "برنامه آرایشگرها", icon: CalendarClock },
@@ -59,7 +62,8 @@ const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
     { href: "/admin/team", label: "تیم", icon: Users },
     { href: "/admin/badges", label: "نمادهای اعتماد", icon: BadgeCheck },
     { href: "/admin/messages", label: "پیام‌های تماس", icon: Inbox },
-    { href: "/admin/profile", label: "پروفایل من", icon: UserRound, group: "حساب من" },
+    { href: "/notifications", label: "اعلان‌ها", icon: Bell, group: "حساب من" },
+    { href: "/admin/profile", label: "پروفایل من", icon: UserRound },
     { href: "/admin/security", label: "امنیت", icon: ShieldCheck },
   ],
   customer: [
@@ -69,6 +73,8 @@ const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
     { href: "/cart", label: "سبد خرید", icon: ShoppingBag },
     { href: "/account/orders", label: "سفارش‌های من", icon: Store },
     { href: "/account/wallet", label: "کیف پول", icon: Wallet },
+    { href: "/account/tickets", label: "پشتیبانی", icon: LifeBuoy },
+    { href: "/notifications", label: "اعلان‌ها", icon: Bell },
     { href: "/account/profile", label: "پروفایل", icon: UserRound },
     { href: "/account/security", label: "امنیت", icon: ShieldCheck },
   ],
@@ -77,6 +83,8 @@ const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
     { href: "/stylist/bookings", label: "نوبت‌های من", icon: CalendarCheck },
     { href: "/stylist/schedule", label: "برنامه کاری", icon: CalendarClock },
     { href: "/stylist/wallet", label: "کیف پول و تسویه", icon: Wallet },
+    { href: "/stylist/tickets", label: "تیکت‌ها", icon: LifeBuoy },
+    { href: "/notifications", label: "اعلان‌ها", icon: Bell },
     { href: "/stylist/profile", label: "پروفایل", icon: UserRound },
     { href: "/stylist/security", label: "امنیت", icon: ShieldCheck },
   ],

@@ -79,6 +79,11 @@ export function OrderDetail({ data, unit, back, onlinePayment, notice }: { data:
               ))}
             </div>
           )}
+          {party === "CUSTOMER" && (
+            <Link href={`/account/tickets/new?related=order:${o.id}`} className="inline-block text-sm text-accent-text underline underline-offset-4">
+              ثبت تیکت درباره این سفارش
+            </Link>
+          )}
           {o.status === "PENDING_PAYMENT" && party === "CUSTOMER" && <PayButton purpose="ORDER" id={o.id} enabled={onlinePayment} />}
           {o.status === "REFUND_PENDING" && party === "ADMIN" && <CompleteRefundForm kind="order" id={o.id} />}
         </Card>

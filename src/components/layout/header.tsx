@@ -7,9 +7,12 @@ import { ButtonLink } from "@/components/ui/button";
 import { Logo } from "./logo";
 import { MenuLink } from "./menu-link";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationBell } from "./notification-bell";
+import { unreadCount } from "@/lib/notifications/service";
 
 export async function Header() {
   const [user, nav] = await Promise.all([getCurrentUser(), getMenu("HEADER")]);
+  const unread = user && !user.mustChangePassword ? await unreadCount(user.id) : null;
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-bg/85 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
@@ -33,6 +36,7 @@ export async function Header() {
         </nav>
         <div className="ms-auto flex items-center gap-2">
           <ThemeToggle />
+          {unread !== null && <NotificationBell initial={unread} />}
           {user ? (
             <div className="flex items-center gap-2" data-testid="auth-user">
               <span className="hidden items-center gap-1.5 text-sm sm:flex">
