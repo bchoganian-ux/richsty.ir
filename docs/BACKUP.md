@@ -19,7 +19,7 @@ The archive is written under a temporary name and renamed only when complete, so
 |---|---|---|
 | `BACKUP_DIR` | `../richstyle-backups` (next to the project folder) | Where archives go. Must be OUTSIDE the web root: the script refuses `public/`, `.next/` and the uploads folders. |
 | `BACKUP_RETENTION_DAYS` | `14` | After a successful backup, archives older than this are deleted. The newest archive is never deleted. |
-| `RESTORE_TEST_DB` | `richstyle_restore_test` | Separate database for the restore test (never the main or the test database). |
+| `RESTORE_TEST_DB` | empty = the automated-test database from `TEST_DATABASE_URL` (name must end in `_test`), else `richstyle_restore_test` | Database the restore test restores into. Never the main database. The test database is emptied before and after the check (tests rebuild it with migrations), so no copy of real data stays there. |
 | `MARIADB_BIN` | empty | Folder with `mariadb-dump` / `mariadb` if they are not on PATH (e.g. `C:\Program Files\MariaDB 11.4\bin`). |
 
 Requirements: `mariadb-dump` and `mariadb` client programs, `tar` (built into Windows 10+, Linux and normal cPanel/DirectAdmin
@@ -38,11 +38,10 @@ npm run backup:restore -- path/to/archive.tar.gz --target some_database [--uploa
 and runs the ledger reconciliation (wallet balances = sum of entries; every transaction sums to zero) on the restored copy.
 It never touches the main database or the uploads. Exit code 0 = verified.
 
-The database user needs rights on that database. Run once as the MariaDB root user:
-```sql
-GRANT ALL PRIVILEGES ON `richstyle_restore_test`.* TO 'richstyle'@'localhost';
-```
-(on cPanel/DirectAdmin: create the database `<prefix>_restore_test` in the panel, add the app user to it, and set `RESTORE_TEST_DB`).
+No extra database rights are needed on the owner's PC: by default the restore goes into the test database
+(`richstyle_test`), which the app user already owns. On a host without a test database, create a separate database for it
+(cPanel/DirectAdmin: `<prefix>_restore_test` in the panel, add the app user to it) and set `RESTORE_TEST_DB`. On MariaDB as root
+the equivalent is: ``GRANT ALL PRIVILEGES ON `richstyle_restore_test`.* TO 'richstyle'@'localhost';``
 
 ### Restoring for real (disaster recovery)
 1. Stop the app (so nothing writes during the restore).

@@ -77,3 +77,6 @@
 ## 2026-11-01 — Stylist unavailable times (owner-approved extra feature)
 - Extended Phase 4B instead of duplicating: one-off ranges stay in `StylistTimeOff`; new `StylistRecurringBlock` (daily / weekly / monthly by Jalali day / monthly nth-or-last weekday, optional start/end dates, private note). Pure rules in `src/lib/booking/recurrence.ts`; availability and the booking transaction exclude both; block creation takes the same stylist row lock as bookings; overlaps with active bookings need explicit confirmation (nothing cancelled) and notify admins in-app. UI card in /stylist/schedule and /admin/schedules.
 - Results: tsc clean, unit 305/305, build OK, e2e 238/238. Commit "Stylist unavailable times (one-off and recurring)".
+
+## 2026-11-01 — Backup verify without root
+- The owner has no MariaDB root password, so the restore-test GRANT is impossible. `backup:verify` now defaults to the test database (`richstyle_test`, app user already owns it), empties it before and after, still refuses the main DB. Result: 58 tables, 43 rows, counts match, ledger consistent; unit 305/305 and the unavailability e2e spec pass afterwards.

@@ -77,7 +77,7 @@ Full findings: `docs/SECURITY_REVIEW.md`. Deployment guide: `docs/DEPLOYMENT.md`
 | Standalone package | Implemented + tested locally | `npm run package` → `dist/richstyle` (git-ignored, ~62 MB): allowlist (server, .next, node_modules, prisma schema+migrations, .env.example, deploy docs). Found + fixed: tracing copied `.env` and all sources into the standalone output, and only sharp's `.node` file without its libvips DLLs (pages returned 500). Started on port 3200 against the dev DB: health OK, public pages 200, dashboards 307 → login, login (argon2) works, no console/CSP errors; then stopped |
 | Deployment docs | Written (not tried on a host) | cPanel/DirectAdmin + VPS, env var names, migrate deploy, uploads outside web root, backup cron, health check, HTTPS, PAYMENT_PROVIDER empty, TOTP key, rollback |
 | Backup | Tested | `npm run backup` OK (57 tables) |
-| Restore test (`backup:verify`) | **Blocked** | `ALTER command denied` on `richstyle_restore_test`: the GRANT below is still missing (owner, MariaDB root) |
+| Restore test (`backup:verify`) | Tested | no root GRANT needed (owner has no root password): the restore test now defaults to the test database `richstyle_test` (app user already owns it; emptied before and after; main DB still refused). Result: 58 tables, 43 rows, row counts match the manifest, ledger consistent. Unit 305/305 and the unavailability e2e spec pass afterwards |
 
 Tests (owner's PC, 2026-11-01): `tsc --noEmit` clean, unit **293/293**, `npm run build` OK, e2e **229/229** full suite + new journeys spec **5/5** (with security-headers 4/4 re-run).
 
@@ -88,14 +88,14 @@ Tests (owner's PC, 2026-11-01): `tsc --noEmit` clean, unit **293/293**, `npm run
 | Standalone package builds and runs | ✅ (Windows build; Linux host needs Linux native binaries — see DEPLOYMENT.md §2) |
 | Hosting type chosen (shared vs VPS), domain + HTTPS | ❌ owner |
 | Production DB + env vars (`TOTP_ENCRYPTION_KEY`, `IP_HASH_SALT`, `TRUST_PROXY`, `UPLOAD_DIR`) | ❌ at deploy time |
-| Restore-test GRANT + successful `backup:verify`; daily backup cron + off-server copy | ❌ owner |
+| Successful `backup:verify` (local ✅); daily backup cron + off-server copy | ❌ owner (at deploy) |
 | Finance rules (commission, refunds, wallet, withdrawals) | ❌ owner decisions (Phase Five) |
 | Real payment gateway | ❌ not integrated — launch with online payment OFF |
 | SMS/email provider (password reset, reminders) | ❌ not chosen — in-app notifications only |
 | Legal texts + consent text legal review, real business info | ❌ owner |
 | External penetration test | ⚠ recommended before real payments |
 
-**Blockers for a public launch:** hosting decision, legal/business texts, restore test passing on the target host. Gateway/SMS are not blockers if the salon launches with salon payments only.
+**Blockers for a public launch:** hosting decision, legal/business texts, restore test passing on the target host (passes locally). Gateway/SMS are not blockers if the salon launches with salon payments only.
 
 ## Phase Eight — reports, backups, SEO, performance — DONE (2026-10-31)
 Migration `20261031121037_report_indexes` (indexes only). No finance rule was changed. Hosting still undecided → everything stays
@@ -107,7 +107,7 @@ portable (Node app on shared cPanel/DirectAdmin or VPS; no Redis, no queues, no 
 | Report indexes | Implemented | Booking(startsAt), Order(createdAt), Payment(status, verifiedAt), Settlement(status), Ticket(createdAt), Ticket(status, createdAt). EXPLAIN checked (see below) |
 | Backup `npm run backup` | Implemented + tested (run on this PC) | `mariadb-dump --single-transaction --skip-add-locks` + uploads (private + public) + manifest (row counts, migration, version) → `BACKUP_DIR/richstyle-YYYYMMDD-HHMMSS.tar.gz` (default `../richstyle-backups`, refused inside public/.next/uploads); written as .partial then renamed; retention `BACKUP_RETENTION_DAYS` (14), newest always kept; credentials only in a temporary option file |
 | Restore `npm run backup:restore` | Implemented + tested | `-- <archive> --target <db> [--uploads-dir <dir>]`; main DB refused unless `--i-understand --confirm <main db>`; live UPLOAD_DIR needs `--i-understand`; row counts checked after restore |
-| Restore test `npm run backup:verify` | Implemented + tested; **official target Blocked** | restores the latest archive into `RESTORE_TEST_DB` (default `richstyle_restore_test`, never main/test DB), compares row counts with the manifest, runs ledger reconciliation. The app DB user has no rights on `richstyle_restore_test` yet → owner must run one GRANT as MariaDB root (docs/BACKUP.md). Verified meanwhile with a temporary DB the existing grants allow (dropped afterwards) |
+| Restore test `npm run backup:verify` | Implemented + tested | restores the latest archive into `RESTORE_TEST_DB` (default since 2026-11-01: the test DB `richstyle_test`, emptied before/after; never the main DB), compares row counts with the manifest, runs ledger reconciliation. Verified on this PC 2026-11-01 (58 tables, 43 rows, ledger consistent) |
 | Backup docs | Implemented | `docs/BACKUP.md`: contents, settings, frequency (daily + before updates, weekly off-server copy, monthly restore test), Windows Task Scheduler + cron instructions (nothing scheduled on the PC), secrets kept separately (`TOTP_ENCRYPTION_KEY`, `IP_HASH_SALT`, DB password), encryption for off-server copies, limitations |
 | SEO | Implemented + tested | every public page: title/description, self-referencing canonical (paged lists keep `?page=N`; search results noindex), Open Graph + Twitter card with the page's own image (catalog, blog) or the default `/og.png` (brand only). Portfolio pages deliberately use the default image (social networks cache share images; consent can be withdrawn). HairSalon JSON-LD on the home page only once the admin entered a phone or address, with only filled fields (no rating/price/geo). Blog Article JSON-LD. Sitemap: published/active services, packages, products, pages, blog posts and portfolio entries only. robots.txt blocks private areas. One h1 per page, no skipped heading levels and alt on every image (checked by e2e on all public pages) |
 | Public read cache | Implemented + tested | `src/lib/public-cache.ts`: catalog, blog, portfolio reads cached with tags; every action that changes them clears the tag (`updateTag`) — catalog/shop/finance/blog/portfolio/booking actions. Portfolio 60 s max, others 300 s (only for changes outside the app). Errors are never cached |
@@ -347,7 +347,7 @@ Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main`
 1. Owner: still open from Phase Five — gateway + credentials, commission split, refund/penalty policy, stylist withdrawals, wallet use, refunds after settlement.
 2. Owner: create ticket categories in `/admin/tickets/categories`; decide on an SMS/email provider for notifications.
 3. Owner: have the portfolio consent text reviewed by a legal adviser (`/admin/portfolio/settings`); create blog categories/tags; add PORTFOLIO + LATEST_POSTS home sections in `/admin/home`.
-4. Owner: run once as MariaDB root `GRANT ALL PRIVILEGES ON \`richstyle_restore_test\`.* TO 'richstyle'@'localhost';` then `npm run backup:verify`; schedule `npm run backup` daily (docs/BACKUP.md); keep `.env` secrets in a password manager.
+4. Owner: `npm run backup:verify` works locally without root (uses the test DB); schedule `npm run backup` daily (docs/BACKUP.md); keep `.env` secrets in a password manager.
 5. Phase Nine done (no deploy). Deployment only after the owner chooses the host and approves (docs/DEPLOYMENT.md).
 
 ## Decisions still open
