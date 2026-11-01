@@ -30,7 +30,7 @@ export default async function AdminServicesPage() {
                 {s.name}
               </Link>
               <p className="text-xs text-muted">
-                {s.category?.name ?? "بدون دسته"} · {formatMoney(s.priceRials, unit)} · {formatDuration(s.durationMin)} · {toPersianDigits(String(s._count.stylists))} آرایشگر
+                {s.category?.name ?? "بدون دسته"} · {s.priceRials == null ? "قیمت تعیین نشده" : formatMoney(s.priceRials, unit)} · {s.durationMin == null ? "مدت تعیین نشده" : formatDuration(s.durationMin)} · {toPersianDigits(String(s._count.stylists))} آرایشگر
               </p>
             </div>
             <StatusPill on={s.isActive} onLabel="فعال" offLabel="غیرفعال" />

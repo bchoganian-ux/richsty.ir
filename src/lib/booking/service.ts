@@ -10,6 +10,7 @@ import { computeSlots, validateRanges, type MinuteRange, type TimeRange } from "
 import { notify } from "@/lib/notifications/service";
 import { BLOCKING_STATUSES, checkTransition, initialStatus, STATUS_LABELS, type BookingStatusName, type Party } from "./state-machine";
 import { addDays, formatTehranDay, formatTehranTime, fromTehran, isDateString, tehranDate, weekdayOf } from "./time";
+import { packageDuration } from "@/lib/catalog/duration";
 import { occurrenceOn, ruleOverlaps, validateRule, type Interval, type RecurringRule } from "./recurrence";
 
 export class BookingError extends Error {}
@@ -64,12 +65,14 @@ export type BookableItem = { kind: "service" | "package"; id: string; slug: stri
 export async function resolveItem(ref: ItemRef, client: Client = db): Promise<BookableItem | null> {
   if (ref.serviceId) {
     const s = await client.service.findFirst({ where: { id: ref.serviceId, isActive: true, isBookable: true, OR: [{ categoryId: null }, { category: { isActive: true } }] } });
-    return s && { kind: "service", id: s.id, slug: s.slug, name: s.name, durationMin: s.durationMin, priceRials: s.priceRials, serviceIds: [s.id] };
+    if (!s || s.priceRials == null || s.durationMin == null) return null; // price/duration not set yet: not bookable
+    return { kind: "service", id: s.id, slug: s.slug, name: s.name, durationMin: s.durationMin, priceRials: s.priceRials, serviceIds: [s.id] };
   }
   if (ref.packageId) {
     const p = await client.package.findFirst({ where: { id: ref.packageId, isActive: true, isBookable: true }, include: { services: { include: { service: true } } } });
     if (!p || p.services.length === 0 || p.services.some((x) => !x.service.isActive)) return null;
-    const duration = p.durationMin ?? p.services.reduce((n, x) => n + x.service.durationMin, 0);
+    const duration = packageDuration(p);
+    if (duration == null) return null;
     return { kind: "package", id: p.id, slug: p.slug, name: p.name, durationMin: duration, priceRials: p.priceRials, serviceIds: p.services.map((x) => x.serviceId) };
   }
   return null;

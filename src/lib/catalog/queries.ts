@@ -1,4 +1,5 @@
 import "server-only";
+import { packageDuration } from "./duration";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { mediaUrl } from "@/lib/uploads/service";
@@ -38,10 +39,10 @@ export async function loadServiceCatalog() {
         db.service.findMany({
           where: activeService,
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-          select: { id: true, slug: true, name: true, description: true, priceRials: true, durationMin: true, categoryId: true, isFeatured: true, images: { ...imageSelect, take: 1 } },
+          select: { id: true, slug: true, name: true, description: true, icon: true, priceRials: true, durationMin: true, categoryId: true, isFeatured: true, images: { ...imageSelect, take: 1 } },
         }),
       ]);
-      return { categories, services: services.map((s) => ({ ...s, priceRials: s.priceRials.toString(), images: images(s.images) })) };
+      return { categories, services: services.map((s) => ({ ...s, priceRials: s.priceRials?.toString() ?? null, images: images(s.images) })) };
 }
 export const SERVICE_CATALOG_FALLBACK = { categories: [], services: [] };
 export function getServiceCatalog(): ReturnType<typeof loadServiceCatalog> {
@@ -57,6 +58,7 @@ export async function getPublicService(slug: string) {
       slug: true,
       name: true,
       description: true,
+      icon: true,
       priceRials: true,
       durationMin: true,
       isBookable: true,
@@ -65,7 +67,7 @@ export async function getPublicService(slug: string) {
       packages: { where: { package: { isActive: true } }, select: { package: { select: { slug: true, name: true } } } },
     },
   });
-  return s && { ...s, priceRials: s.priceRials.toString(), images: images(s.images), packages: s.packages.map((p) => p.package) };
+  return s && { ...s, priceRials: s.priceRials?.toString() ?? null, images: images(s.images), packages: s.packages.map((p) => p.package) };
 }
 
 const pkgServices = { select: { service: { select: { name: true, slug: true, durationMin: true, isActive: true } } } };
@@ -77,7 +79,7 @@ export async function loadPublicPackages() {
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           select: { id: true, slug: true, name: true, description: true, priceRials: true, durationMin: true, services: pkgServices, images: { ...imageSelect, take: 1 } },
         })
-      ).map((p) => ({ ...p, priceRials: p.priceRials.toString(), images: images(p.images), duration: p.durationMin ?? p.services.reduce((n, s) => n + s.service.durationMin, 0) }));
+      ).map((p) => ({ ...p, priceRials: p.priceRials.toString(), images: images(p.images), duration: packageDuration(p) }));
 }
 export function getPublicPackages() {
   return safe("packages", loadPublicPackages, []);
@@ -88,7 +90,7 @@ export async function getPublicPackage(slug: string) {
     where: { slug, isActive: true },
     select: { id: true, slug: true, name: true, description: true, priceRials: true, durationMin: true, isBookable: true, services: pkgServices, images: imageSelect },
   });
-  return p && { ...p, priceRials: p.priceRials.toString(), images: images(p.images), duration: p.durationMin ?? p.services.reduce((n, s) => n + s.service.durationMin, 0) };
+  return p && { ...p, priceRials: p.priceRials.toString(), images: images(p.images), duration: packageDuration(p) };
 }
 
 const activeProduct = { isActive: true, OR: [{ categoryId: null }, { category: { isActive: true } }] };

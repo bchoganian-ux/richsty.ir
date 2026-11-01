@@ -44,6 +44,18 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
+## Owner's service list + optional price/duration + service icons — DONE (2026-11-02)
+Migration `20261101204536_service_optional_price_icon` (`Service.priceRials` / `durationMin` nullable, new `Service.icon`).
+
+| Area | Status | Notes |
+|---|---|---|
+| 15 services added to the main DB | Done | `npm run catalog:add-services` (idempotent, by slug/name; audit rows written). Price and duration empty, active, no category, no stylists yet. Owner's typo «گیریم داماد» saved as «گریم داماد» |
+| Icons | Implemented + tested | allow-list extended (lucide): wand, eye, user, camera, beard, waves, sprout, bandage, syringe (+ existing). Picked per service in the admin form; shown on public service cards, the service page and home featured cards |
+| Empty price/duration | Implemented + tested | admin may leave them empty; public shows «قیمت: تعیین نشده» / «مدت: تعیین نشده»; such services are not bookable (hidden from /book, no book button, `resolveItem` refuses them; packages containing one without an explicit duration are not bookable either) |
+| To make them bookable | Owner | set price + duration and assign stylists in /admin/catalog/services |
+
+Known (pre-existing): migrations `20261030174950_users_admin` and `20261031105438_portfolio_blog` contain lowercase table names (generated on Windows). They work on Windows/case-insensitive MariaDB but would fail on a Linux host with case-sensitive table names → must be fixed (new corrective approach, never editing applied history blindly) before deploying to Linux. The new migration was corrected to `Service`.
+
 ## Stylist unavailable times (owner-approved extra feature) — DONE (2026-11-01)
 Migration `20261101185900_stylist_recurring_blocks`. Extends Phase 4B (time off + weekly breaks) instead of duplicating it.
 

@@ -20,7 +20,8 @@
     "backup": "tsx scripts/backup.ts",
     "backup:restore": "tsx scripts/backup-restore.ts",
     "backup:verify": "tsx scripts/backup-verify.ts",
-    "package": "node scripts/package-standalone.mjs"
+    "package": "node scripts/package-standalone.mjs",
+    "catalog:add-services": "tsx scripts/add-owner-services.ts"
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.3.0",

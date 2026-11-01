@@ -29,6 +29,8 @@ import * as svc from "@/lib/catalog/service";
 import { getPublicPackage, getPublicProduct, getPublicService, getServiceCatalog, getShopCatalog } from "@/lib/catalog/queries";
 import * as actions from "@/lib/catalog/actions";
 import { resetDb } from "../support/reset";
+import { packageDuration } from "@/lib/catalog/duration";
+import { resolveItem } from "@/lib/booking/service";
 
 afterAll(() => rmSync(uploadDir, { recursive: true, force: true }));
 beforeEach(async () => {
@@ -49,7 +51,7 @@ function fd(entries: Record<string, string | string[] | File>) {
   }
   return f;
 }
-const svcRaw = (over: Partial<Record<string, unknown>> = {}) => ({ categoryId: "", name: "کوتاهی مو", slug: "haircut", description: "", priceRials: "1500000", durationMin: "45", isActive: true, isBookable: true, isFeatured: false, ...over });
+const svcRaw = (over: Partial<Record<string, unknown>> = {}) => ({ categoryId: "", name: "کوتاهی مو", slug: "haircut", description: "", icon: "", priceRials: "1500000", durationMin: "45", isActive: true, isBookable: true, isFeatured: false, ...over });
 const svcInput = (over: Partial<Record<string, unknown>> = {}) => serviceSchema.parse(svcRaw(over));
 
 describe("money", () => {
@@ -71,11 +73,28 @@ describe("money", () => {
 describe("catalog validation", () => {
   it("price ≥ 0 whole Rials; duration 5–600 minutes; slug latin", () => {
     expect(svcInput().priceRials).toBe(1500000n);
-    for (const priceRials of ["-1", "10.5", ""]) expect(serviceSchema.safeParse(svcRaw({ priceRials })).success).toBe(false);
+    for (const priceRials of ["-1", "10.5", "x"]) expect(serviceSchema.safeParse(svcRaw({ priceRials })).success).toBe(false);
     for (const durationMin of ["4", "601", "30.5", "x"]) expect(serviceSchema.safeParse(svcRaw({ durationMin })).success).toBe(false);
     expect(serviceSchema.safeParse(svcRaw({ durationMin: "۶۰۰" })).success).toBe(true);
     expect(serviceSchema.safeParse(svcRaw({ durationMin: "5" })).success).toBe(true);
     expect(serviceSchema.safeParse(svcRaw({ slug: "کوتاهی" })).success).toBe(false);
+  });
+  it("service price/duration may be left empty (not set yet); service icon from the allow-list or none", () => {
+    expect(svcInput({ priceRials: "", durationMin: "" })).toMatchObject({ priceRials: null, durationMin: null, icon: null });
+    expect(svcInput({ icon: "syringe" }).icon).toBe("syringe");
+    expect(serviceSchema.safeParse(svcRaw({ icon: "rocket" })).success).toBe(false);
+    expect(packageDuration({ durationMin: null, services: [{ service: { durationMin: 30 } }, { service: { durationMin: null } }] })).toBeNull();
+    expect(packageDuration({ durationMin: 90, services: [{ service: { durationMin: null } }] })).toBe(90);
+    expect(packageDuration({ durationMin: null, services: [{ service: { durationMin: 30 } }, { service: { durationMin: 45 } }] })).toBe(75);
+  });
+  it("a service without price or duration is shown but cannot be booked", async () => {
+    const s = await db.service.create({ data: { name: "بوتاکس مو", slug: "hair-botox", icon: "syringe", priceRials: null, durationMin: null } });
+    expect(await getPublicService("hair-botox")).toMatchObject({ priceRials: null, durationMin: null, icon: "syringe" });
+    expect(await resolveItem({ serviceId: s.id })).toBeNull();
+    await db.service.update({ where: { id: s.id }, data: { priceRials: 5000000n } });
+    expect(await resolveItem({ serviceId: s.id })).toBeNull(); // duration still missing
+    await db.service.update({ where: { id: s.id }, data: { durationMin: 60 } });
+    expect(await resolveItem({ serviceId: s.id })).toMatchObject({ priceRials: 5000000n, durationMin: 60 });
   });
   it("category icon must be from the allow-list; stock empty = unlimited", () => {
     expect(serviceCategorySchema.safeParse({ name: "مو", description: "", icon: "scissors", isActive: true }).success).toBe(true);

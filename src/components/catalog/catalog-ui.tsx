@@ -1,29 +1,30 @@
 import Link from "next/link";
 import { Clock, ImageIcon } from "lucide-react";
+import { CategoryIcon } from "@/lib/catalog/icons";
 import type { PublicImage } from "@/lib/catalog/queries";
 import { formatDuration, formatMoney, type PriceUnitName } from "@/lib/money";
 import { ResponsiveImg } from "@/components/ui/responsive-img";
 import { Card } from "@/components/ui/card";
 
-export function Price({ rials, unit, className }: { rials: string; unit: PriceUnitName; className?: string }) {
+export function Price({ rials, unit, className }: { rials: string | null; unit: PriceUnitName; className?: string }) {
   return (
     <span className={className} data-testid="price">
-      {formatMoney(rials, unit)}
+      {rials == null ? "قیمت: تعیین نشده" : formatMoney(rials, unit)}
     </span>
   );
 }
 
-export function Duration({ min }: { min: number }) {
+export function Duration({ min }: { min: number | null }) {
   return (
     <span className="inline-flex items-center gap-1 text-sm text-muted">
       <Clock className="h-4 w-4" aria-hidden />
-      {formatDuration(min)}
+      {min == null ? "مدت: تعیین نشده" : formatDuration(min)}
     </span>
   );
 }
 
 /** Card linking to a service, package or product. */
-export function CatalogCard({ href, title, image, children, headingLevel = "h3", testId = "catalog-card" }: { href: string; title: string; image?: PublicImage; children?: React.ReactNode; headingLevel?: "h2" | "h3"; testId?: string }) {
+export function CatalogCard({ href, title, image, icon, children, headingLevel = "h3", testId = "catalog-card" }: { href: string; title: string; image?: PublicImage; icon?: string | null; children?: React.ReactNode; headingLevel?: "h2" | "h3"; testId?: string }) {
   const H = headingLevel;
   return (
     <Link href={href} className="group block" data-testid={testId}>
@@ -34,11 +35,18 @@ export function CatalogCard({ href, title, image, children, headingLevel = "h3",
             <img src={image.thumbUrl} alt={image.alt} width={400} height={300} loading="lazy" className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full items-center justify-center text-muted">
-              <ImageIcon className="h-8 w-8" aria-hidden />
+              {icon ? <CategoryIcon name={icon} className="h-10 w-10 text-accent-text" /> : <ImageIcon className="h-8 w-8" aria-hidden />}
             </div>
           )}
         </div>
-        <H className="font-bold">{title}</H>
+        <H className="flex items-center gap-2 font-bold" data-testid="card-title">
+          {icon && (
+            <span data-testid="service-icon" data-icon={icon}>
+              <CategoryIcon name={icon} className="h-4 w-4 shrink-0 text-accent-text" />
+            </span>
+          )}
+          {title}
+        </H>
         {children}
       </Card>
     </Link>

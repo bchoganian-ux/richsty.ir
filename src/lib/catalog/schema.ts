@@ -44,6 +44,17 @@ const duration = z
   .transform((v) => Number(toAsciiDigits(v).trim()))
   .pipe(z.number().int("مدت باید عدد صحیح (دقیقه) باشد.").min(MIN_DURATION, `مدت حداقل ${MIN_DURATION} دقیقه است.`).max(MAX_DURATION, `مدت حداکثر ${MAX_DURATION} دقیقه است.`));
 
+/** Empty = not set yet (null). */
+const optionalPrice = z
+  .string()
+  .transform((v) => (v.trim() === "" ? null : v))
+  .pipe(z.union([z.null(), priceSchema]));
+
+const optionalIcon = z
+  .string()
+  .transform((v) => (v === "" ? null : v))
+  .pipe(z.union([z.null(), z.enum(CATEGORY_ICON_NAMES as [string, ...string[]], "آیکون نامعتبر است.")]));
+
 const optionalDuration = z
   .string()
   .transform((v) => (v.trim() === "" ? null : v))
@@ -75,8 +86,9 @@ export const serviceSchema = z.object({
   name,
   slug: catalogSlugSchema,
   description: optionalText(5000, "توضیح طولانی است."),
-  priceRials: priceSchema,
-  durationMin: duration,
+  icon: optionalIcon,
+  priceRials: optionalPrice, // empty = not set yet: shown as «تعیین نشده», not bookable
+  durationMin: optionalDuration,
   isActive: bool,
   isBookable: bool,
   isFeatured: bool,
@@ -127,6 +139,7 @@ export const serviceFromForm = (fd: FormData) => ({
   name: str(fd, "name"),
   slug: str(fd, "slug"),
   description: text(fd, "description"),
+  icon: str(fd, "icon"),
   priceRials: str(fd, "priceRials"),
   durationMin: str(fd, "durationMin"),
   isActive: on(fd, "isActive"),

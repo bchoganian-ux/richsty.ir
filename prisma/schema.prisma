@@ -368,8 +368,9 @@ model Service {
   name        String           @db.VarChar(120)
   slug        String           @unique @db.VarChar(80)
   description String?          @db.Text
-  priceRials  BigInt
-  durationMin Int
+  icon        String?          @db.VarChar(32) // name from the allow-list in src/lib/catalog/icons.tsx
+  priceRials  BigInt? // null = not set yet ("تعیین نشده"); not bookable until price and duration are set
+  durationMin Int?
   isActive    Boolean          @default(true)
   isBookable  Boolean          @default(true)
   isFeatured  Boolean          @default(false)

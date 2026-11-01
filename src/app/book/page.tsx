@@ -53,7 +53,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   const item = ref ? await resolveItem(ref) : null;
   if (!item) {
     const [services, packages] = await Promise.all([
-      db.service.findMany({ where: { isActive: true, isBookable: true, stylists: { some: {} } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { slug: true, name: true, priceRials: true, durationMin: true } }),
+      db.service.findMany({ where: { isActive: true, isBookable: true, priceRials: { not: null }, durationMin: { not: null }, stylists: { some: {} } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { slug: true, name: true, priceRials: true, durationMin: true } }),
       db.package.findMany({ where: { isActive: true, isBookable: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { slug: true, name: true, priceRials: true } }),
     ]);
     return (
@@ -67,7 +67,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
                 <li key={`s-${s.slug}`}>
                   <Link href={qs({ service: s.slug })} className="block rounded-2xl border border-border bg-surface p-4 hover:border-accent">
                     <span className="font-medium">{s.name}</span>
-                    <span className="mt-1 block text-xs text-muted">{formatMoney(s.priceRials, settings.priceDisplayUnit)} · {formatDuration(s.durationMin)}</span>
+                    <span className="mt-1 block text-xs text-muted">{formatMoney(s.priceRials ?? 0n, settings.priceDisplayUnit)} · {formatDuration(s.durationMin ?? 0)}</span>
                   </Link>
                 </li>
               ))}

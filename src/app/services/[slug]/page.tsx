@@ -31,6 +31,11 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
       <div className="space-y-8">
         <Card className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
+            {s.icon && (
+              <p data-testid="service-icon" data-icon={s.icon}>
+                <CategoryIcon name={s.icon} className="h-8 w-8 text-accent-text" />
+              </p>
+            )}
             {s.category && (
               <p className="flex items-center gap-1.5 text-sm text-muted">
                 <CategoryIcon name={s.category.icon} className="h-4 w-4" />
@@ -42,7 +47,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
               <Duration min={s.durationMin} />
             </div>
           </div>
-          {s.isBookable && (
+          {s.isBookable && s.priceRials != null && s.durationMin != null && (
             <ButtonLink href={`/book?service=${s.slug}`} size="lg" data-testid="book-button">
               <CalendarCheck className="h-5 w-5" aria-hidden />
               رزرو نوبت

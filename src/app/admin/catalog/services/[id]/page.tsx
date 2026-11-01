@@ -34,7 +34,7 @@ export default async function EditServicePage({ params }: { params: Promise<{ id
       <div className="space-y-6">
         <Card>
           <ServiceForm
-            service={{ id: s.id, categoryId: s.categoryId, name: s.name, slug: s.slug, description: s.description, priceRials: s.priceRials.toString(), durationMin: s.durationMin, isActive: s.isActive, isBookable: s.isBookable, isFeatured: s.isFeatured }}
+            service={{ id: s.id, categoryId: s.categoryId, name: s.name, slug: s.slug, description: s.description, icon: s.icon, priceRials: s.priceRials?.toString() ?? null, durationMin: s.durationMin, isActive: s.isActive, isBookable: s.isBookable, isFeatured: s.isFeatured }}
             categories={cats.map((c) => ({ id: c.id, name: c.name }))}
           />
         </Card>

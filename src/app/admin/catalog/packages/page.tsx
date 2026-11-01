@@ -30,7 +30,7 @@ export default async function AdminPackagesPage() {
                 {p.name}
               </Link>
               <p className="text-xs text-muted">
-                {formatMoney(p.priceRials, unit)} · {formatDuration(packageDuration(p))} · {p.services.map((s) => s.service.name).join("، ")}
+                {formatMoney(p.priceRials, unit)} · {(() => { const d = packageDuration(p); return d == null ? "مدت تعیین نشده" : formatDuration(d); })()} · {p.services.map((s) => s.service.name).join("، ")}
               </p>
             </div>
             <StatusPill on={p.isActive} onLabel="فعال" offLabel="غیرفعال" />

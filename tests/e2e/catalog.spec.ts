@@ -44,13 +44,13 @@ test.describe("admin catalog management", () => {
     await f.getByLabel("نام خدمت").fill("کوتاهی مو آقایان");
     await f.getByLabel("نامک (آدرس: /services/…)").fill("men-haircut");
     await f.getByLabel("دسته").selectOption({ label: "خدمات مو" });
-    await f.getByLabel("قیمت (ریال)").fill("-5");
-    await f.getByLabel("مدت (دقیقه، ۵ تا ۶۰۰)").fill("700");
+    await f.getByLabel(/^قیمت \(ریال/).fill("-5");
+    await f.getByLabel(/^مدت \(دقیقه/).fill("700");
     await f.getByRole("button", { name: "ساخت خدمت" }).click();
-    await expect(f.getByLabel("قیمت (ریال)")).toHaveAttribute("aria-invalid", "true");
-    await expect(f.getByLabel("مدت (دقیقه، ۵ تا ۶۰۰)")).toHaveAttribute("aria-invalid", "true");
-    await f.getByLabel("قیمت (ریال)").fill("۱٬۵۰۰٬۰۰۰");
-    await f.getByLabel("مدت (دقیقه، ۵ تا ۶۰۰)").fill("45");
+    await expect(f.getByLabel(/^قیمت \(ریال/)).toHaveAttribute("aria-invalid", "true");
+    await expect(f.getByLabel(/^مدت \(دقیقه/)).toHaveAttribute("aria-invalid", "true");
+    await f.getByLabel(/^قیمت \(ریال/).fill("۱٬۵۰۰٬۰۰۰");
+    await f.getByLabel(/^مدت \(دقیقه/).fill("45");
     await f.getByLabel("نمایش در صفحه اصلی").check();
     await f.getByRole("button", { name: "ساخت خدمت" }).click();
     await expect(page).toHaveURL(/\/admin\/catalog\/services\/[^/]+$/);
@@ -142,4 +142,30 @@ for (const [name, user] of [["customer", CUSTOMER], ["stylist", STYLIST]] as con
 
 test("unknown catalog slugs are 404", async ({ request }) => {
   for (const p of ["/services/nope", "/packages/nope", "/shop/nope", "/services/..%2Fadmin"]) expect((await request.get(p)).status()).toBe(404);
+});
+
+test("service without price/duration: admin leaves them empty and picks an icon; public page shows «تعیین نشده», no booking", async ({ browser }) => {
+  const { context, page } = await loggedInPage(browser, ADMIN);
+  await page.goto("/admin/catalog/services");
+  await page.getByText("خدمت جدید").click();
+  const f = page.getByTestId("service-form");
+  await f.getByLabel("نام خدمت").fill("بوتاکس مو");
+  await f.getByLabel("نامک (آدرس: /services/…)").fill("hair-botox");
+  await f.getByLabel("آیکون").selectOption("syringe");
+  await f.getByRole("button", { name: "ساخت خدمت" }).click();
+  await expect(page).toHaveURL(/\/admin\/catalog\/services\/[^/]+$/);
+  await page.goto("/admin/catalog/services");
+  await expect(page.getByText("قیمت تعیین نشده").first()).toBeVisible();
+  await context.close();
+
+  const guest = await browser.newContext();
+  const g = await guest.newPage();
+  await g.goto("/services");
+  const card = g.getByTestId("catalog-card").filter({ hasText: "بوتاکس مو" });
+  await expect(card.getByTestId("service-icon").first()).toHaveAttribute("data-icon", "syringe");
+  await expect(card.getByTestId("price")).toHaveText("قیمت: تعیین نشده");
+  await g.goto("/services/hair-botox");
+  await expect(g.getByText("مدت: تعیین نشده")).toBeVisible();
+  await expect(g.getByTestId("book-button")).toHaveCount(0);
+  await guest.close();
 });

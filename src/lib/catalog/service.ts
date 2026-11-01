@@ -72,7 +72,7 @@ export async function updateService(id: string, input: ServiceInput, actor: Acto
   if (!before) throw new CatalogError("خدمت پیدا نشد.");
   await checkCategory("serviceCategory", input.categoryId);
   await withSlug(() => db.service.update({ where: { id }, data: input }));
-  await log("catalog.updated", "service", id, actor, plain({ priceRials: { from: before.priceRials.toString(), to: input.priceRials.toString() }, durationMin: { from: before.durationMin, to: input.durationMin }, isActive: input.isActive }));
+  await log("catalog.updated", "service", id, actor, plain({ priceRials: { from: before.priceRials?.toString() ?? null, to: input.priceRials?.toString() ?? null }, durationMin: { from: before.durationMin, to: input.durationMin }, isActive: input.isActive }));
 }
 /** Only when nothing depends on it (packages now; bookings in Phase 4B). Otherwise deactivate it. */
 export async function deleteService(id: string, actor: Actor) {
@@ -132,10 +132,7 @@ export async function deletePackage(id: string, actor: Actor) {
   await log("catalog.deleted", "package", id, actor, { name: p.name });
 }
 
-/** Package duration: explicit, or the sum of its services. */
-export function packageDuration(p: { durationMin: number | null; services: { service: { durationMin: number } }[] }) {
-  return p.durationMin ?? p.services.reduce((sum, s) => sum + s.service.durationMin, 0);
-}
+export { packageDuration } from "./duration";
 
 // ---- Product categories / products ----
 export async function createProductCategory(input: ProductCategoryInput, actor: Actor) {
@@ -165,7 +162,7 @@ export async function updateProduct(id: string, input: ProductInput, actor: Acto
   if (!before) throw new CatalogError("محصول پیدا نشد.");
   await checkCategory("productCategory", input.categoryId);
   await withSlug(() => db.product.update({ where: { id }, data: input }));
-  await log("catalog.updated", "product", id, actor, plain({ priceRials: { from: before.priceRials.toString(), to: input.priceRials.toString() }, stock: { from: before.stock, to: input.stock }, isActive: input.isActive }));
+  await log("catalog.updated", "product", id, actor, plain({ priceRials: { from: before.priceRials?.toString() ?? null, to: input.priceRials?.toString() ?? null }, stock: { from: before.stock, to: input.stock }, isActive: input.isActive }));
 }
 export async function deleteProduct(id: string, actor: Actor) {
   const p = await db.product.findUnique({ where: { id }, include: { images: { select: { id: true } } } });

@@ -107,7 +107,7 @@ export function HomeSections({
                   {featured.length > 0 && (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {featured.map((f) => (
-                        <CatalogCard key={f.id} href={`/services/${f.slug}`} title={f.name} image={f.images[0]}>
+                        <CatalogCard key={f.id} href={`/services/${f.slug}`} title={f.name} image={f.images[0]} icon={f.icon}>
                           <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                             <Price rials={f.priceRials} unit={unit} className="font-medium text-accent-text" />
                             <Duration min={f.durationMin} />

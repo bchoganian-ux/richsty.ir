@@ -15,11 +15,12 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Select, TextArea } from "@/components/ui/field";
 import { FormAlerts } from "@/components/ui/form-alerts";
+import { CATEGORY_ICONS } from "@/lib/catalog/icons";
 
 type Option = { id: string; name: string };
 
-function PriceField({ id, value, error }: { id: string; value?: string; error?: string }) {
-  return <Field id={id} name="priceRials" label="قیمت (ریال)" required inputMode="numeric" dir="ltr" placeholder="1500000" defaultValue={value} error={error} />;
+function PriceField({ id, value, error, optional }: { id: string; value?: string | null; error?: string; optional?: boolean }) {
+  return <Field id={id} name="priceRials" label={optional ? "قیمت (ریال؛ خالی = تعیین نشده)" : "قیمت (ریال)"} required={!optional} inputMode="numeric" dir="ltr" placeholder="1500000" defaultValue={value ?? ""} error={error} />;
 }
 
 function Submit({ pending, edit, label }: { pending: boolean; edit: boolean; label: string }) {
@@ -30,7 +31,7 @@ function Submit({ pending, edit, label }: { pending: boolean; edit: boolean; lab
   );
 }
 
-export type ServiceData = { id: string; categoryId: string | null; name: string; slug: string; description: string | null; priceRials: string; durationMin: number; isActive: boolean; isBookable: boolean; isFeatured: boolean };
+export type ServiceData = { id: string; categoryId: string | null; name: string; slug: string; description: string | null; icon: string | null; priceRials: string | null; durationMin: number | null; isActive: boolean; isBookable: boolean; isFeatured: boolean };
 
 export function ServiceForm({ service, categories }: { service?: ServiceData; categories: Option[] }) {
   const [state, run, pending] = useActionState<FormState, FormData>(service ? updateServiceAction : createServiceAction, undefined);
@@ -50,8 +51,16 @@ export function ServiceForm({ service, categories }: { service?: ServiceData; ca
             </option>
           ))}
         </Select>
-        <PriceField id="svc-price" value={service?.priceRials} error={err.priceRials} />
-        <Field id="svc-duration" name="durationMin" label="مدت (دقیقه، ۵ تا ۶۰۰)" required inputMode="numeric" dir="ltr" defaultValue={service ? String(service.durationMin) : ""} error={err.durationMin} />
+        <Select id="svc-icon" name="icon" label="آیکون" defaultValue={service?.icon ?? ""} error={err.icon}>
+          <option value="">— بدون آیکون —</option>
+          {Object.entries(CATEGORY_ICONS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v.label}
+            </option>
+          ))}
+        </Select>
+        <PriceField id="svc-price" value={service?.priceRials} error={err.priceRials} optional />
+        <Field id="svc-duration" name="durationMin" label="مدت (دقیقه، ۵ تا ۶۰۰؛ خالی = تعیین نشده)" inputMode="numeric" dir="ltr" defaultValue={service?.durationMin != null ? String(service.durationMin) : ""} error={err.durationMin} />
       </div>
       <TextArea id="svc-desc" name="description" label="توضیحات (اختیاری)" rows={4} maxLength={5000} defaultValue={service?.description ?? ""} error={err.description} />
       <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -59,6 +68,7 @@ export function ServiceForm({ service, categories }: { service?: ServiceData; ca
         <Checkbox id="svc-bookable" name="isBookable" label="قابل رزرو آنلاین" defaultChecked={service?.isBookable ?? true} />
         <Checkbox id="svc-featured" name="isFeatured" label="نمایش در صفحه اصلی" defaultChecked={service?.isFeatured ?? false} />
       </div>
+      <p className="text-xs text-muted">تا قیمت و مدت تعیین نشده، خدمت در سایت با «تعیین نشده» نمایش داده می‌شود و قابل رزرو نیست.</p>
       <Submit pending={pending} edit={!!service} label="ساخت خدمت" />
     </ActionForm>
   );
@@ -88,7 +98,7 @@ export function StylistsForm({ serviceId, stylists, selected }: { serviceId: str
 
 export type PackageData = { id: string; name: string; slug: string; description: string | null; priceRials: string; durationMin: number | null; isActive: boolean; isBookable: boolean; serviceIds: string[] };
 
-export function PackageForm({ pkg, services }: { pkg?: PackageData; services: (Option & { durationMin: number; isActive: boolean })[] }) {
+export function PackageForm({ pkg, services }: { pkg?: PackageData; services: (Option & { durationMin: number | null; isActive: boolean })[] }) {
   const [state, run, pending] = useActionState<FormState, FormData>(pkg ? updatePackageAction : createPackageAction, undefined);
   const err = state?.fieldErrors ?? {};
   return (

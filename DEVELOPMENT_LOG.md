@@ -80,3 +80,8 @@
 
 ## 2026-11-01 — Backup verify without root
 - The owner has no MariaDB root password, so the restore-test GRANT is impossible. `backup:verify` now defaults to the test database (`richstyle_test`, app user already owns it), empties it before and after, still refuses the main DB. Result: 58 tables, 43 rows, counts match, ledger consistent; unit 305/305 and the unavailability e2e spec pass afterwards.
+
+## 2026-11-02 — Owner's 15 services, optional price/duration, service icons
+- Migration `service_optional_price_icon` (price/duration nullable, `Service.icon`; table name fixed to `Service` for Linux hosts). Empty price/duration shows «تعیین نشده» and is never bookable. Icon allow-list extended; icon picker in the admin service form; icons on public cards/page/home. `npm run catalog:add-services` added the owner's 15 services to the main DB (idempotent; «گیریم داماد» → «گریم داماد»).
+- Found: two older migrations use lowercase table names (Windows-generated) — must be handled before a Linux deploy (recorded in PROJECT_STATUS).
+- Results: tsc clean, unit 307/307, build OK, e2e 239/239.
