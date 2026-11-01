@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-11-01 · Current phase: **Phase Nine done (NO deploy)**, then the owner-approved extra feature: stylist unavailable times. Phase Five finance decisions are still open (see below).
+Last updated: 2026-11-01 · Current phase: **Phase Nine done (NO deploy)**, plus the owner-approved extra feature (stylist unavailable times) done. Phase Five finance decisions are still open (see below).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -43,6 +43,23 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
+
+## Stylist unavailable times (owner-approved extra feature) — DONE (2026-11-01)
+Migration `20261101185900_stylist_recurring_blocks`. Extends Phase 4B (time off + weekly breaks) instead of duplicating it.
+
+| Area | Status | Notes |
+|---|---|---|
+| One-off ranges | Implemented + tested | existing `StylistTimeOff`: date + optional time from–to, or whole day(s) (max 90 days), private note |
+| Recurring blocks | Implemented + tested | new `StylistRecurringBlock`: daily; weekly (chosen weekdays); monthly by Jalali day of month (31st skipped in 30-day months, 30 skipped in a 29-day Esfand); monthly "first/second/third/fourth/last <weekday>"; time range or whole day; optional start/end dates; private note; max 50 per stylist |
+| Availability | Implemented + tested | slots exclude both kinds; the booking transaction re-checks under the stylist row lock (also reschedule requests/approvals) |
+| Race safety | Implemented + tested | blocks are created under the same stylist lock as bookings; unit test runs booking vs block creation in parallel (6 rounds): never both |
+| Conflicts with existing bookings | Implemented + tested | active bookings (pending, confirmed, reschedule requested, in progress, awaiting confirmation) overlapping the new block are listed; saving needs an explicit tick; nothing is cancelled; all other active admins get an in-app notification linking to the stylist's schedule; audit log records the conflict count |
+| Who can edit | Implemented + tested | stylist: own blocks only (stylistId from the session, forged ids refused, delete of another stylist's block refused); admin: any stylist via /admin/schedules |
+| UI | Implemented + tested | "زمان‌های عدم حضور" card in /stylist/schedule and /admin/schedules: list (Jalali dates, Persian rule description), one-off + recurring forms, Jalali date shown under each date picker; light/dark + mobile covered by the dashboard responsive spec |
+| Edit in place | Not implemented | change = delete + add again |
+| Notes privacy | Implemented + tested | notes only on the schedule pages (stylist + admin), never in customer pages |
+
+Tests (owner's PC, 2026-11-01): `tsc --noEmit` clean, unit **305/305** (+12: recurrence incl. Jalali month boundaries/31st/Esfand, weekly, daily, start/end dates, overlap; conflicts; IDOR; booking-vs-block concurrency ×6), `npm run build` OK, e2e **238/238** (+4 `flows-unavailability.spec.ts`).
 
 ## Phase Nine — security review + release preparation — DONE (2026-11-01), NOT deployed
 Owner approved Phase Nine without deployment, paused it, then resumed ("برو ادامه"). Nothing deployed, uploaded or pushed.

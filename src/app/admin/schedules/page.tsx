@@ -17,7 +17,7 @@ export default async function AdminSchedulesPage({ searchParams }: { searchParam
   const selected = stylists.find((s) => s.id === stylist);
   return (
     <>
-      <AdminPageHeader title="برنامه آرایشگرها" description="ساعات کاری، استراحت و مرخصی هر آرایشگر." />
+      <AdminPageHeader title="برنامه آرایشگرها" description="ساعات کاری، استراحت و زمان‌های عدم حضور هر آرایشگر." />
       {stylists.length === 0 ? (
         <Card className="text-sm text-muted">هنوز حساب آرایشگری وجود ندارد.</Card>
       ) : (

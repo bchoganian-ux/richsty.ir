@@ -29,6 +29,7 @@ async function who(roles?: readonly ("SUPER_ADMIN" | "STYLIST" | "CUSTOMER")[]) 
 }
 function failure(e: unknown, fileField?: string): FormState {
   if (e instanceof UploadError) return { error: FIX_ERRORS, fieldErrors: fileField ? { [fileField]: e.message } : {} };
+  if (e instanceof svc.ScheduleConflictError) return { error: e.message, conflicts: e.conflicts };
   if (e instanceof svc.BookingError) return { error: e.message };
   logger.error("booking action failed", { error: e });
   return { error: FAILED };
@@ -213,18 +214,71 @@ export async function addTimeOffAction(_p: FormState, fd: FormData): Promise<For
   const tm = hhmmToMinutes(toTime);
   if (!isDateString(fromDate) || !isDateString(toDate) || fm === null || tm === null) return { error: "تاریخ و ساعت را درست وارد کنید." };
   try {
-    await svc.addTimeOff(stylistId, { startsAt: fromTehran(fromDate, fm), endsAt: fromTehran(toDate, tm), reason: String(fd.get("reason") ?? "").trim().slice(0, 200) || null }, me);
+    await svc.addTimeOff(stylistId, { startsAt: fromTehran(fromDate, fm), endsAt: fromTehran(toDate, tm), reason: String(fd.get("reason") ?? "").trim().slice(0, 200) || null }, me, { confirmConflicts: fd.get("confirmConflicts") === "on" });
   } catch (e) {
     return failure(e);
   }
   refresh();
-  return ok("مرخصی ثبت شد.");
+  return ok("زمان عدم حضور ثبت شد.");
 }
 
 export async function removeTimeOffAction(fd: FormData): Promise<void> {
   const me = await who(["STYLIST", "SUPER_ADMIN"]);
   const id = idSchema.safeParse(fd.get("id"));
   if (id.success) await svc.removeTimeOff(id.data, me).catch((e) => logger.warn("remove time off refused", { error: e instanceof Error ? e.message : e }));
+  refresh();
+}
+
+const optDate = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().refine(isDateString, "تاریخ نامعتبر است.").nullable());
+const recurringSchema = z.object({
+  kind: z.enum(["DAILY", "WEEKLY", "MONTHLY_DAY", "MONTHLY_WEEKDAY"]),
+  weekdays: z.array(z.coerce.number().int().min(0).max(6)).max(7),
+  monthDay: z.coerce.number().int().min(1).max(31).nullable(),
+  monthWeek: z.coerce.number().int().refine((v) => v === -1 || (v >= 1 && v <= 4)).nullable(),
+  monthWeekday: z.coerce.number().int().min(0).max(6).nullable(),
+  startDate: optDate,
+  endDate: optDate,
+  note: z.string().max(200, "حداکثر ۲۰۰ نویسه").nullable(),
+});
+
+export async function addRecurringBlockAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const { me, stylistId } = await scheduleOwner(fd);
+  const read = (k: string) => toAsciiDigits(String(fd.get(k) ?? "")).trim();
+  const allDay = fd.get("allDay") === "on";
+  const startMin = allDay ? 0 : hhmmToMinutes(read("fromTime") || "x");
+  const endMin = allDay ? 1440 : hhmmToMinutes(read("toTime") || "x");
+  if (startMin === null || endMin === null) return { error: FIX_ERRORS, fieldErrors: { time: "ساعت شروع و پایان را وارد کنید یا «تمام روز» را بزنید." } };
+  const orNull = (k: string) => read(k) || null;
+  const parsed = recurringSchema.safeParse({
+    kind: read("kind"),
+    weekdays: fd.getAll("weekdays").map(String),
+    monthDay: orNull("monthDay"),
+    monthWeek: orNull("monthWeek"),
+    monthWeekday: orNull("monthWeekday"),
+    startDate: read("startDate"),
+    endDate: read("endDate"),
+    note: String(fd.get("note") ?? "").trim() || null,
+  });
+  if (!parsed.success) return { error: FIX_ERRORS, fieldErrors: fieldErrors(parsed.error.issues) };
+  const r = parsed.data;
+  try {
+    await svc.addRecurringBlock(
+      stylistId,
+      { ...r, startMin, endMin, weekdays: r.weekdays.reduce((m, d) => m | (1 << d), 0) },
+      me,
+      { confirmConflicts: fd.get("confirmConflicts") === "on" },
+    );
+  } catch (e) {
+    return failure(e);
+  }
+  refresh();
+  return ok("زمان تکراری عدم حضور ثبت شد.");
+}
+
+export async function removeRecurringBlockAction(fd: FormData): Promise<void> {
+  const me = await who(["STYLIST", "SUPER_ADMIN"]);
+  const id = idSchema.safeParse(fd.get("id"));
+  if (id.success) await svc.removeRecurringBlock(id.data, me).catch((e) => logger.warn("remove recurring block refused", { error: e instanceof Error ? e.message : e }));
   refresh();
 }
 

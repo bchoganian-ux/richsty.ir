@@ -1,12 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { addTimeOffAction, saveScheduleAction } from "@/lib/booking/actions";
+import { saveScheduleAction } from "@/lib/booking/actions";
 import type { FormState } from "@/lib/form";
 import { WEEKDAYS } from "@/lib/cms/schema";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
 import { FormAlerts } from "@/components/ui/form-alerts";
 
 type Range = { startMin: number; endMin: number };
@@ -50,26 +49,6 @@ export function WeeklyScheduleForm({ stylistId, week }: { stylistId: string; wee
       <p className="text-xs text-muted">روزی که ساعت کاری ندارد تعطیل است. ساعت‌ها به وقت تهران.</p>
       <Button type="submit" disabled={pending}>
         {pending ? "در حال ذخیره…" : "ذخیره برنامه هفتگی"}
-      </Button>
-    </ActionForm>
-  );
-}
-
-export function TimeOffForm({ stylistId }: { stylistId: string }) {
-  const [state, run, pending] = useActionState<FormState, FormData>(addTimeOffAction, undefined);
-  return (
-    <ActionForm action={run} className="space-y-3" data-testid="timeoff-form">
-      <FormAlerts state={state} />
-      <input type="hidden" name="stylistId" value={stylistId} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field id="to-fromDate" name="fromDate" type="date" label="از تاریخ (میلادی)" required dir="ltr" />
-        <Field id="to-fromTime" name="fromTime" type="time" label="از ساعت (خالی = اول روز)" dir="ltr" />
-        <Field id="to-toDate" name="toDate" type="date" label="تا تاریخ (میلادی)" required dir="ltr" />
-        <Field id="to-toTime" name="toTime" type="time" label="تا ساعت (خالی = آخر روز)" dir="ltr" />
-      </div>
-      <Field id="to-reason" name="reason" label="دلیل (اختیاری، فقط برای مدیر و آرایشگر)" maxLength={200} />
-      <Button type="submit" size="sm" variant="secondary" disabled={pending}>
-        ثبت مرخصی
       </Button>
     </ActionForm>
   );

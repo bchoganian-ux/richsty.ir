@@ -67,12 +67,15 @@ in sections 2–9 apply to both.
   isActive/isBookable/isFeatured), `Package` (+ `PackageService`), `StylistService`, `ProductCategory`, `Product` (stock null =
   unlimited), `CatalogImage` (public Upload per service/package/product), `BookingSetting` singleton. Code: `src/lib/catalog/*`,
   money helpers `src/lib/money.ts` (parse/format, Rial/Toman display, never floats).
-- Scheduling: `StylistWorkingHours`, `StylistBreak` (weekday 0 = Saturday, minutes after Tehran midnight), `StylistTimeOff` (UTC).
-  `src/lib/booking/time.ts` (fixed UTC+03:30), `availability.ts` (pure `computeSlots`).
+- Scheduling: `StylistWorkingHours`, `StylistBreak` (weekday 0 = Saturday, minutes after Tehran midnight), `StylistTimeOff` (UTC, one-off
+  unavailability), `StylistRecurringBlock` (DAILY / WEEKLY bitmask / MONTHLY_DAY / MONTHLY_WEEKDAY, Tehran minutes, optional start/end
+  dates, private note; monthly rules use the Jalali calendar). `src/lib/booking/time.ts` (fixed UTC+03:30), `availability.ts` (pure
+  `computeSlots`), `recurrence.ts` (pure rule matching/expansion). Unavailability is created under the same stylist row lock as
+  bookings; overlaps with active bookings need explicit confirmation and notify the admins (bookings are never auto-cancelled).
 - Booking: `Booking` (price/name/duration snapshot, status, paymentStatus record-only, requestedStartsAt for reschedules,
   arrivedAt/By), `BookingStatusHistory`, `BookingPhoto` (PRIVATE Upload). Service: `src/lib/booking/service.ts`.
 - **Lock strategy (bookings):** create = transaction at READ COMMITTED; first statement `SELECT … FROM User WHERE id = stylist
-  FOR UPDATE`; then the slot is recomputed inside the transaction (hours, breaks, time off, blocking bookings) and the row
+  FOR UPDATE`; then the slot is recomputed inside the transaction (hours, breaks, time off, recurring blocks, blocking bookings) and the row
   inserted. All writers for one stylist queue on that row, and READ COMMITTED makes the check see rows committed while waiting
   (REPEATABLE READ would keep an older snapshot). Status changes lock the booking row (`FOR UPDATE`); approving a reschedule
   also takes the stylist lock. Order: booking row → stylist row, never the reverse.

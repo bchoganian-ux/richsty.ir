@@ -49,6 +49,7 @@ model User {
   workingHours    StylistWorkingHours[]
   breaks          StylistBreak[]
   timeOff         StylistTimeOff[]
+  recurringBlocks StylistRecurringBlock[]
   bookingsAsCustomer Booking[]        @relation("BookingCustomer")
   bookingsAsStylist  Booking[]        @relation("BookingStylist")
   bookingHistory     BookingStatusHistory[]
@@ -515,6 +516,38 @@ model StylistTimeOff {
   stylist   User     @relation(fields: [stylistId], references: [id], onDelete: Cascade)
 
   @@index([stylistId, startsAt])
+}
+
+enum RecurrenceKind {
+  DAILY
+  WEEKLY
+  MONTHLY_DAY // Jalali day of month (1–31; skipped in months without that day)
+  MONTHLY_WEEKDAY // e.g. "first Saturday" / "last Friday" of each Jalali month
+}
+
+/**
+ * Recurring unavailability set by the stylist (or an admin): a time range (Tehran minutes; 0–1440 = whole day)
+ * on matching days between optional start/end dates (Tehran "YYYY-MM-DD", inclusive). Note is private.
+ * StylistBreak stays the plain weekly break of the working schedule; this adds dates, monthly rules and a note.
+ */
+model StylistRecurringBlock {
+  id           String         @id @default(cuid())
+  stylistId    String
+  kind         RecurrenceKind
+  startMin     Int
+  endMin       Int
+  weekdays     Int            @default(0) // WEEKLY: bit n = weekday n (Saturday = 0)
+  monthDay     Int? // MONTHLY_DAY: 1–31
+  monthWeek    Int? // MONTHLY_WEEKDAY: 1–4, or -1 = last
+  monthWeekday Int? // MONTHLY_WEEKDAY: 0–6 (Saturday = 0)
+  startDate    String?        @db.Char(10)
+  endDate      String?        @db.Char(10)
+  note         String?        @db.VarChar(200)
+  createdById  String?
+  createdAt    DateTime       @default(now())
+  stylist      User           @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+
+  @@index([stylistId])
 }
 
 enum BookingStatus {

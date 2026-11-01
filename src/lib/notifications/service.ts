@@ -21,7 +21,8 @@ export type NotificationType =
   | "settlement.paid"
   | "ticket.created"
   | "ticket.reply"
-  | "ticket.status";
+  | "ticket.status"
+  | "schedule.conflict";
 
 export type NotifyInput = { userId: string; type: NotificationType; title: string; body: string; link?: string | null };
 

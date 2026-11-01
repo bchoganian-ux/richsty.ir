@@ -10,8 +10,15 @@ import { computeSlots, validateRanges, type MinuteRange, type TimeRange } from "
 import { notify } from "@/lib/notifications/service";
 import { BLOCKING_STATUSES, checkTransition, initialStatus, STATUS_LABELS, type BookingStatusName, type Party } from "./state-machine";
 import { addDays, formatTehranDay, formatTehranTime, fromTehran, isDateString, tehranDate, weekdayOf } from "./time";
+import { occurrenceOn, ruleOverlaps, validateRule, type Interval, type RecurringRule } from "./recurrence";
 
 export class BookingError extends Error {}
+/** Thrown when new unavailability overlaps active bookings and the user has not confirmed yet. */
+export class ScheduleConflictError extends BookingError {
+  constructor(public conflicts: string[]) {
+    super("این بازه با نوبت‌های فعال تداخل دارد. نوبت‌ها لغو نمی‌شوند؛ برای ثبت، تداخل را تأیید کنید تا مدیر سالن مطلع شود.");
+  }
+}
 
 type Tx = Prisma.TransactionClient;
 type Client = Tx | typeof db;
@@ -88,16 +95,18 @@ async function stylistDay(client: Client, stylistId: string, date: string, exclu
   const weekday = weekdayOf(date);
   const dayStart = fromTehran(date, 0);
   const dayEnd = fromTehran(addDays(date, 1), 0);
-  const [working, breaks, timeOff, bookings] = await Promise.all([
+  const [working, breaks, timeOff, rules, bookings] = await Promise.all([
     client.stylistWorkingHours.findMany({ where: { stylistId, weekday }, select: { startMin: true, endMin: true } }),
     client.stylistBreak.findMany({ where: { stylistId, weekday }, select: { startMin: true, endMin: true } }),
     client.stylistTimeOff.findMany({ where: { stylistId, startsAt: { lt: dayEnd }, endsAt: { gt: dayStart } }, select: { startsAt: true, endsAt: true } }),
+    client.stylistRecurringBlock.findMany({ where: { stylistId, AND: [{ OR: [{ startDate: null }, { startDate: { lte: date } }] }, { OR: [{ endDate: null }, { endDate: { gte: date } }] }] } }),
     client.booking.findMany({
       where: { stylistId, status: { in: BLOCKING_STATUSES }, startsAt: { lt: dayEnd }, endsAt: { gt: dayStart }, ...(excludeBookingId ? { NOT: { id: excludeBookingId } } : {}) },
       select: { startsAt: true, endsAt: true },
     }),
   ]);
-  const blocked: TimeRange[] = [...timeOff.map((t) => ({ start: t.startsAt, end: t.endsAt })), ...bookings.map((b) => ({ start: b.startsAt, end: b.endsAt }))];
+  const recurring = rules.map((r) => occurrenceOn(r, date)).filter((o): o is Interval => o !== null);
+  const blocked: TimeRange[] = [...timeOff.map((t) => ({ start: t.startsAt, end: t.endsAt })), ...recurring, ...bookings.map((b) => ({ start: b.startsAt, end: b.endsAt }))];
   return { working, breaks, blocked };
 }
 
@@ -394,14 +403,66 @@ export async function saveWeeklySchedule(stylistId: string, week: { working: Min
   await audit({ action: "booking.schedule_updated", actorId: actor.id, targetType: "User", targetId: stylistId, ip: actor.ip });
 }
 
-export async function addTimeOff(stylistId: string, range: { startsAt: Date; endsAt: Date; reason: string | null }, actor: Actor) {
+// ---- Unavailability (one-off time off + recurring blocks) ----
+// Created under the same stylist row lock as bookings, so a booking and a block can never both slip
+// into the same time: whichever commits second sees the other.
+
+/** Bookings that still matter: not finished, not cancelled. */
+const ACTIVE_STATUSES: BookingStatusName[] = ["PENDING_STYLIST_REVIEW", "AWAITING_APPOINTMENT", "RESCHEDULE_REQUESTED", "IN_PROGRESS", "AWAITING_FINAL_CONFIRMATION"];
+export const MAX_RECURRING_BLOCKS = 50;
+type UnavailabilityOpts = { confirmConflicts?: boolean; now?: Date };
+
+async function activeConflicts(tx: Tx, stylistId: string, overlaps: (iv: Interval) => boolean, now: Date) {
+  const rows = await tx.booking.findMany({
+    where: { stylistId, status: { in: ACTIVE_STATUSES }, OR: [{ endsAt: { gt: now } }, { requestedEndsAt: { gt: now } }] },
+    orderBy: { startsAt: "asc" },
+    select: { id: true, itemName: true, startsAt: true, endsAt: true, requestedStartsAt: true, requestedEndsAt: true },
+  });
+  return rows.filter((b) => overlaps({ start: b.startsAt, end: b.endsAt }) || (b.requestedStartsAt && b.requestedEndsAt && overlaps({ start: b.requestedStartsAt, end: b.requestedEndsAt })));
+}
+
+const conflictLabel = (b: { itemName: string; startsAt: Date }) => `${b.itemName} – ${formatTehranDay(tehranDate(b.startsAt))}، ساعت ${formatTehranTime(b.startsAt)}`;
+
+/** Lock the stylist, find active bookings in the new block, refuse unless confirmed, create, tell the admins. */
+async function createUnavailability<T>(stylistId: string, actor: Actor, opts: UnavailabilityOpts, overlaps: (iv: Interval) => boolean, create: (tx: Tx) => Promise<T>) {
+  const now = opts.now ?? new Date();
+  return db.$transaction(async (tx) => {
+    await lockStylist(tx, stylistId); // same lock as createBooking
+    const conflicts = await activeConflicts(tx, stylistId, overlaps, now);
+    if (conflicts.length && !opts.confirmConflicts) throw new ScheduleConflictError(conflicts.map(conflictLabel));
+    const created = await create(tx);
+    if (conflicts.length) {
+      const [admins, stylist] = await Promise.all([
+        tx.user.findMany({ where: { role: "SUPER_ADMIN", status: "ACTIVE", deletedAt: null }, select: { id: true } }),
+        tx.user.findUniqueOrThrow({ where: { id: stylistId }, select: { name: true } }),
+      ]);
+      const list = conflicts.slice(0, 3).map(conflictLabel).join("؛ ") + (conflicts.length > 3 ? "؛ …" : "");
+      await notify(
+        tx,
+        admins
+          .filter((a) => a.id !== actor.id)
+          .map((a) => ({
+            userId: a.id,
+            type: "schedule.conflict" as const,
+            title: "زمان عدم حضور با نوبت‌های فعال تداخل دارد",
+            body: `${stylist.name}: ${conflicts.length} نوبت فعال در زمان عدم حضور (${list}). نوبت‌ها لغو نشده‌اند.`,
+            link: `/admin/schedules?stylist=${stylistId}`,
+          })),
+      );
+    }
+    return { created, conflicts: conflicts.length };
+  }, TX_OPTS);
+}
+
+export async function addTimeOff(stylistId: string, range: { startsAt: Date; endsAt: Date; reason: string | null }, actor: Actor, opts: UnavailabilityOpts = {}) {
   canEditSchedule(stylistId, actor);
   await assertStylist(stylistId);
-  if (range.endsAt <= range.startsAt) throw new BookingError("پایان مرخصی باید بعد از شروع آن باشد.");
-  if (range.endsAt.getTime() - range.startsAt.getTime() > 90 * 24 * 3_600_000) throw new BookingError("هر مرخصی حداکثر ۹۰ روز.");
-  const t = await db.stylistTimeOff.create({ data: { stylistId, ...range } });
-  await audit({ action: "booking.schedule_updated", actorId: actor.id, targetType: "User", targetId: stylistId, ip: actor.ip, meta: { timeOff: "added" } });
-  return t;
+  if (range.endsAt <= range.startsAt) throw new BookingError("پایان بازه باید بعد از شروع آن باشد.");
+  if (range.endsAt.getTime() - range.startsAt.getTime() > 90 * 24 * 3_600_000) throw new BookingError("هر بازه حداکثر ۹۰ روز.");
+  const iv = { start: range.startsAt, end: range.endsAt };
+  const { created, conflicts } = await createUnavailability(stylistId, actor, opts, (b) => b.start < iv.end && iv.start < b.end, (tx) => tx.stylistTimeOff.create({ data: { stylistId, ...range } }));
+  await audit({ action: "booking.schedule_updated", actorId: actor.id, targetType: "User", targetId: stylistId, ip: actor.ip, meta: { timeOff: "added", conflicts } });
+  return created;
 }
 
 export async function removeTimeOff(timeOffId: string, actor: Actor) {
@@ -412,13 +473,50 @@ export async function removeTimeOff(timeOffId: string, actor: Actor) {
   await audit({ action: "booking.schedule_updated", actorId: actor.id, targetType: "User", targetId: t.stylistId, ip: actor.ip, meta: { timeOff: "removed" } });
 }
 
+export async function addRecurringBlock(stylistId: string, rule: RecurringRule & { note: string | null }, actor: Actor, opts: UnavailabilityOpts = {}) {
+  canEditSchedule(stylistId, actor);
+  await assertStylist(stylistId);
+  const err = validateRule(rule);
+  if (err) throw new BookingError(err);
+  for (const d of [rule.startDate, rule.endDate]) if (d !== null && !isDateString(d)) throw new BookingError("تاریخ نامعتبر است.");
+  if ((await db.stylistRecurringBlock.count({ where: { stylistId } })) >= MAX_RECURRING_BLOCKS) throw new BookingError(`حداکثر ${MAX_RECURRING_BLOCKS} زمان تکراری برای هر آرایشگر.`);
+  const data = {
+    stylistId,
+    kind: rule.kind,
+    startMin: rule.startMin,
+    endMin: rule.endMin,
+    weekdays: rule.kind === "WEEKLY" ? rule.weekdays : 0,
+    monthDay: rule.kind === "MONTHLY_DAY" ? rule.monthDay : null,
+    monthWeek: rule.kind === "MONTHLY_WEEKDAY" ? rule.monthWeek : null,
+    monthWeekday: rule.kind === "MONTHLY_WEEKDAY" ? rule.monthWeekday : null,
+    startDate: rule.startDate,
+    endDate: rule.endDate,
+    note: rule.note?.trim().slice(0, 200) || null,
+    createdById: actor.id,
+  };
+  const { created, conflicts } = await createUnavailability(stylistId, actor, opts, (iv) => ruleOverlaps(data, iv, tehranDate), (tx) => tx.stylistRecurringBlock.create({ data }));
+  await audit({ action: "booking.schedule_updated", actorId: actor.id, targetType: "User", targetId: stylistId, ip: actor.ip, meta: { recurringBlock: "added", kind: rule.kind, conflicts } });
+  return created;
+}
+
+/** Deletes a recurring block: only its own stylist or an admin. */
+export async function removeRecurringBlock(id: string, actor: Actor) {
+  const b = await db.stylistRecurringBlock.findUnique({ where: { id } });
+  if (!b) return;
+  canEditSchedule(b.stylistId, actor);
+  await db.stylistRecurringBlock.delete({ where: { id } });
+  await audit({ action: "booking.schedule_updated", actorId: actor.id, targetType: "User", targetId: b.stylistId, ip: actor.ip, meta: { recurringBlock: "removed" } });
+}
+
 export async function getSchedule(stylistId: string) {
-  const [working, breaks, timeOff] = await Promise.all([
+  const today = tehranDate(new Date());
+  const [working, breaks, timeOff, recurring] = await Promise.all([
     db.stylistWorkingHours.findMany({ where: { stylistId }, orderBy: [{ weekday: "asc" }, { startMin: "asc" }] }),
     db.stylistBreak.findMany({ where: { stylistId }, orderBy: [{ weekday: "asc" }, { startMin: "asc" }] }),
     db.stylistTimeOff.findMany({ where: { stylistId, endsAt: { gt: new Date() } }, orderBy: { startsAt: "asc" } }),
+    db.stylistRecurringBlock.findMany({ where: { stylistId, OR: [{ endDate: null }, { endDate: { gte: today } }] }, orderBy: { createdAt: "asc" } }),
   ]);
-  return { working, breaks, timeOff };
+  return { working, breaks, timeOff, recurring };
 }
 
 /** Next bookable dates (Tehran) within the horizon. */
