@@ -1,6 +1,6 @@
 # PROJECT_STATUS — Rich Style
 
-Last updated: 2026-11-01 · Current phase: **Phase Nine (security review + release preparation, NO deploy) — PAUSED by the owner**. Phase Eight done. Phase Five finance decisions are still open (see below).
+Last updated: 2026-11-01 · Current phase: **Phase Nine done (NO deploy)**, then the owner-approved extra feature: stylist unavailable times. Phase Five finance decisions are still open (see below).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,
@@ -24,7 +24,8 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 - Phase Five (payments, wallets, ledger; rules pending) — 2026-10-31 (finance decisions still open).
 - Phase Six (support tickets + in-app notifications) — 2026-10-31.
 - Phase Seven (consent-aware portfolio + blog) — 2026-10-31.
-- Phase Eight (reports, backups, SEO, performance) — 2026-10-31, pending approval.
+- Phase Eight (reports, backups, SEO, performance) — 2026-10-31.
+- Phase Nine (security review + release preparation, no deploy) — 2026-11-01.
 
 ## Phase 2A — CMS settings + menus — DONE (2026-10-30)
 | Area | Status | Notes |
@@ -43,26 +44,41 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
-## Phase Nine — security review + release preparation — PAUSED (2026-11-01)
-Owner approved Phase Nine without deployment ("don't move it to the host now"), then asked to pause. Nothing deployed or pushed.
+## Phase Nine — security review + release preparation — DONE (2026-11-01), NOT deployed
+Owner approved Phase Nine without deployment, paused it, then resumed ("برو ادامه"). Nothing deployed, uploaded or pushed.
+Full findings: `docs/SECURITY_REVIEW.md`. Deployment guide: `docs/DEPLOYMENT.md`.
 
-Done (committed):
 | Item | Status | Notes |
 |---|---|---|
-| Authorization inventory | Implemented + tested | `tests/unit/authz-inventory.test.ts`: every exported server action (90+) and every route handler must reach a server-side guard (directly or via a local helper) or be on a short, explained public allowlist. No gaps found |
-| Client IP / TRUST_PROXY (finding: Medium) | Fixed + tested | IP was taken from the LEFTMOST X-Forwarded-For entry (client-forgeable → per-IP rate limits bypassable). Now `src/lib/request-ip.ts`: entry added by the outermost trusted proxy (`TRUST_PROXY` hops, default 1; 0 = ignore headers) |
-| Open redirect (finding: Medium) | Fixed + tested | `safeRedirectPath` accepted "/<TAB>/evil.com" (browsers strip the tab → //evil.com); now rejects whitespace, control chars and backslashes anywhere |
-| Dependencies (finding: High, upstream) | Fixed | `npm audit`: sharp 0.34.5 inherited libvips/libheif/librsvg CVEs → sharp 0.35.5 (same version Next uses); audit now 0 vulnerabilities; image tests pass |
-| Secrets in git history | Checked | no .env, keys or real passwords ever committed |
-| Reviewed OK | Checked | raw HTML only in escaped JSON-LD + fixed theme script; session cookie httpOnly/sameSite=lax/secure in prod; rate limits on login/register/2FA/contact/booking/checkout/payment/tickets/password; log redaction; error pages show only a digest |
+| Authorization inventory | Implemented + tested | `tests/unit/authz-inventory.test.ts`: every server action / route handler reaches a server-side guard or is on an explained public allowlist. No gaps |
+| Client IP / TRUST_PROXY (Medium) | Fixed + tested | rightmost-trusted-hop logic in `src/lib/request-ip.ts`; `TRUST_PROXY` now in `.env.example` |
+| Open redirect (Medium) | Fixed + tested | whitespace/control chars/backslashes rejected anywhere |
+| Dependencies (High, upstream) | Fixed | sharp 0.35.5, `npm audit` 0 vulnerabilities |
+| Nonce CSP (Medium, defence in depth) | Implemented + tested | `src/proxy.ts`; e2e: fresh nonce per request, no CSP violations on public pages and dashboards (packaged build checked too) |
+| HTTP 403 for wrong role | Implemented + tested | `forbidden()` + `app/forbidden.tsx`; all old e2e still pass |
+| Cross-phase journeys | Tested (e2e, production build) | `tests/e2e/journeys.spec.ts`: register → book → stylist accept/arrival/after photo → customer completes → consent → admin publish → public portfolio → withdraw (unpublished, record kept, public URLs 404) → shop order paid via fake gateway → refund to wallet (reconcile OK) → ticket on the booking, stylist reply seen by customer → reports deltas (registrations, completed bookings, orders, gross, refunds) |
+| Standalone package | Implemented + tested locally | `npm run package` → `dist/richstyle` (git-ignored, ~62 MB): allowlist (server, .next, node_modules, prisma schema+migrations, .env.example, deploy docs). Found + fixed: tracing copied `.env` and all sources into the standalone output, and only sharp's `.node` file without its libvips DLLs (pages returned 500). Started on port 3200 against the dev DB: health OK, public pages 200, dashboards 307 → login, login (argon2) works, no console/CSP errors; then stopped |
+| Deployment docs | Written (not tried on a host) | cPanel/DirectAdmin + VPS, env var names, migrate deploy, uploads outside web root, backup cron, health check, HTTPS, PAYMENT_PROVIDER empty, TOTP key, rollback |
+| Backup | Tested | `npm run backup` OK (57 tables) |
+| Restore test (`backup:verify`) | **Blocked** | `ALTER command denied` on `richstyle_restore_test`: the GRANT below is still missing (owner, MariaDB root) |
 
-Done (in the pause commit, NOT yet verified by a full test run):
-- 9B nonce CSP: `src/proxy.ts` (fresh nonce per request, script-src without 'unsafe-inline', 'strict-dynamic'; styles keep 'unsafe-inline'); CSP removed from next.config headers; theme script carries the nonce (`theme-key.ts` split out for the client toggle).
-- 9B HTTP 403: `experimental.authInterrupts` + `forbidden()` in `requireRolePage` + `src/app/forbidden.tsx`.
-- `tests/e2e/security-headers.spec.ts`: 3 of 4 tests passed against the production build (nonce/headers, no CSP violations on public pages and dashboards); the 403 test failed only on a duplicate robots meta locator, fixed but not re-run.
-- sharp 0.35 type fix in `src/lib/uploads/service.ts`.
+Tests (owner's PC, 2026-11-01): `tsc --noEmit` clean, unit **293/293**, `npm run build` OK, e2e **229/229** full suite + new journeys spec **5/5** (with security-headers 4/4 re-run).
 
-**Exact next step when resumed:** run `npx.cmd tsc --noEmit`, `npm.cmd test`, `npm.cmd run build`, `npm.cmd run test:e2e` (the forbidden() change affects every role-gated page — check all old e2e pass); then 9C (cross-phase integration journeys in production mode), 9D (`npm run package` → dist/, docs/DEPLOYMENT.md for cPanel/DirectAdmin + VPS, env list, release-readiness checklist; run the package locally on another port against the dev DB, then stop it), 9E (`npm run backup:verify` if the restore_test GRANT exists), write docs/SECURITY_REVIEW.md, update docs, commit "Phase 9: security review and release preparation". No deploy.
+### Release-readiness checklist
+| Item | State |
+|---|---|
+| Code: tests green, audit clean, security review done | ✅ |
+| Standalone package builds and runs | ✅ (Windows build; Linux host needs Linux native binaries — see DEPLOYMENT.md §2) |
+| Hosting type chosen (shared vs VPS), domain + HTTPS | ❌ owner |
+| Production DB + env vars (`TOTP_ENCRYPTION_KEY`, `IP_HASH_SALT`, `TRUST_PROXY`, `UPLOAD_DIR`) | ❌ at deploy time |
+| Restore-test GRANT + successful `backup:verify`; daily backup cron + off-server copy | ❌ owner |
+| Finance rules (commission, refunds, wallet, withdrawals) | ❌ owner decisions (Phase Five) |
+| Real payment gateway | ❌ not integrated — launch with online payment OFF |
+| SMS/email provider (password reset, reminders) | ❌ not chosen — in-app notifications only |
+| Legal texts + consent text legal review, real business info | ❌ owner |
+| External penetration test | ⚠ recommended before real payments |
+
+**Blockers for a public launch:** hosting decision, legal/business texts, restore test passing on the target host. Gateway/SMS are not blockers if the salon launches with salon payments only.
 
 ## Phase Eight — reports, backups, SEO, performance — DONE (2026-10-31)
 Migration `20261031121037_report_indexes` (indexes only). No finance rule was changed. Hosting still undecided → everything stays
@@ -282,8 +298,8 @@ Migration `20261028203303_init`. MariaDB, utf8mb4. Test DB must be named `*_test
 - **Owner's Windows PC (2026-10-28):** MariaDB 11.4.13 (service `MySQL`, port 3306), Node 24.21.0. Unit **31/31**, build OK, E2E **21/21**. Commit `fe207c1`. Shadow-DB grant done; `prisma migrate dev` works.
 
 ## Known issues / limitations
-- CSP uses `'unsafe-inline'` for scripts (Next.js inline bootstrap). Plan: nonce-based CSP before release (Phase Nine).
-- Forbidden pages return HTTP 200 with a "no access" message (Next `forbidden()` is still experimental). No data leaks; revisit later.
+- CSP: scripts use a per-request nonce (Phase Nine); styles still allow `'unsafe-inline'` (React style attributes).
+- Forbidden pages return HTTP 403 via `forbidden()` (Next `experimental.authInterrupts`).
 - Legal pages are drafts with placeholder text; the owner and a legal adviser must write/review them before publishing. The site makes no legal-compliance claim.
 - Server-action body limit raised to 6 MB for image uploads (applies to all actions; auth and contact stay rate-limited).
 - Uploaded files live on local disk (`UPLOAD_DIR`); back them up together with the database. Replaced/deleted images are removed.
@@ -302,7 +318,7 @@ Migration `20261028203303_init`. MariaDB, utf8mb4. Test DB must be named `*_test
 - Admin date filters use Gregorian date inputs (shown results in Jalali).
 - Team members are public profiles, only optionally linked to stylist accounts (deeper stylist profiles come later).
 - `next start` warns that it does not match `output: standalone` (e2e uses it on purpose; production will use `node .next/standalone/server.js`).
-- Behind a reverse proxy, client IP comes from `X-Forwarded-For`; on hosting it must be set by a trusted proxy only.
+- Behind a reverse proxy, client IP comes from the `X-Forwarded-For` entry of the outermost trusted proxy (`TRUST_PROXY` hops).
 
 ## External services
 Payment, SMS, AI: not started, no credentials.
@@ -315,7 +331,7 @@ Project folder `C:\Users\Admin\Documents\richsty.ir`. Local git on branch `main`
 2. Owner: create ticket categories in `/admin/tickets/categories`; decide on an SMS/email provider for notifications.
 3. Owner: have the portfolio consent text reviewed by a legal adviser (`/admin/portfolio/settings`); create blog categories/tags; add PORTFOLIO + LATEST_POSTS home sections in `/admin/home`.
 4. Owner: run once as MariaDB root `GRANT ALL PRIVILEGES ON \`richstyle_restore_test\`.* TO 'richstyle'@'localhost';` then `npm run backup:verify`; schedule `npm run backup` daily (docs/BACKUP.md); keep `.env` secrets in a password manager.
-5. After approval: **Phase Nine** (per the owner's plan). Not started.
+5. Phase Nine done (no deploy). Deployment only after the owner chooses the host and approves (docs/DEPLOYMENT.md).
 
 ## Decisions still open
 - Hosting type (shared cPanel/DirectAdmin vs VPS) — needed before Phase Nine (deployment); Phase Eight kept everything portable.
