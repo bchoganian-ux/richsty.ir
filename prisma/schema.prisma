@@ -32,6 +32,7 @@ model User {
   deletedAt    DateTime? // soft delete; financial/audit rows keep referencing the user
   lastLoginAt        DateTime?
   mustChangePassword Boolean   @default(false) // set by admin password reset / admin-created accounts
+  isSeniorStylist    Boolean   @default(false) // «آرایشگر ارشد»: a STYLIST with read access to finance, all orders and all stylists' bookings/schedules
   totpSecretEnc      String?   @db.VarChar(255) // AES-256-GCM encrypted TOTP secret (pending until totpEnabledAt is set)
   totpEnabledAt      DateTime?
   totpLastStep       Int? // last accepted TOTP time step (replay protection)

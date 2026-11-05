@@ -19,6 +19,7 @@ export type AuditAction =
   | "user.profile_updated"
   | "user.role_changed"
   | "user.status_changed"
+  | "user.senior_changed"
   | "cms.settings_updated"
   | "cms.menu_created"
   | "cms.menu_updated"
