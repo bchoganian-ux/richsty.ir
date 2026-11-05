@@ -205,6 +205,9 @@ all stylists' bookings (`/bookings`, detail without customer phone/photos), week
 private notes), all shop orders (no phone/address) and accounting (reconcile status, balances, settlements, ledger; no
 reversals, refunds, payouts, CSV or settings). No server actions exist for this area, so it cannot change data. Only an
 admin toggles the flag (`setSeniorStylist`, audited as `user.senior_changed`), from /admin/users/[id].
+Exception to read-only: cooperation requests (`/stylist/senior/applications`). A senior stylist may approve or reject them like an
+admin, and approval creates a STYLIST account (never any other role) in one transaction (`src/lib/applications/service.ts`).
+Reviewer rights are re-read from the database in every service call (`reviewerKind`), not taken from the session.
 Policies per model: customers see only their own rows; stylists see only bookings/tickets/photos
 assigned to them; super_admin sees all, with audit logging on sensitive actions. All checks server-side.
 

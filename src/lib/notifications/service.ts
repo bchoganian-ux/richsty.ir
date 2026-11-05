@@ -22,7 +22,8 @@ export type NotificationType =
   | "ticket.created"
   | "ticket.reply"
   | "ticket.status"
-  | "schedule.conflict";
+  | "schedule.conflict"
+  | "application.new";
 
 export type NotifyInput = { userId: string; type: NotificationType; title: string; body: string; link?: string | null };
 

@@ -46,6 +46,7 @@ const PUBLIC_ACTIONS: Record<string, string> = {
   "auth/actions.ts:logoutAction": "only deletes the caller's own session cookie",
   "auth/actions.ts:verifyTwoFactorAction": "needs the pending login-challenge cookie; rate limited",
   "cms/content-actions.ts:submitContactAction": "public contact form; rate limited",
+  "applications/actions.ts:submitApplicationAction": "public cooperation form; honeypot, rate limited per IP and phone; creates a request only",
 };
 const PUBLIC_ROUTES: Record<string, string> = {
   "api/health/route.ts": "uptime check; no data",

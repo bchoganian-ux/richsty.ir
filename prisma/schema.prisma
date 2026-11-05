@@ -51,6 +51,8 @@ model User {
   breaks          StylistBreak[]
   timeOff         StylistTimeOff[]
   recurringBlocks StylistRecurringBlock[]
+  applicationsDecided StylistApplication[] @relation("ApplicationDecider")
+  applicationAccount  StylistApplication?  @relation("ApplicationAccount")
   bookingsAsCustomer Booking[]        @relation("BookingCustomer")
   bookingsAsStylist  Booking[]        @relation("BookingStylist")
   bookingHistory     BookingStatusHistory[]
@@ -250,6 +252,7 @@ model Upload {
   portfolioPubBefore PortfolioEntry[] @relation("PortfolioPublicBefore")
   portfolioPubAfter  PortfolioEntry[] @relation("PortfolioPublicAfter")
   blogPosts         BlogPost[]
+  applicationPhotos StylistApplicationPhoto[]
 }
 
 model TeamMember {
@@ -1161,4 +1164,49 @@ model BlogPostTag {
 
   @@id([postId, tagId])
   @@index([tagId])
+}
+
+// ---- Cooperation requests («همکاری با ما», 2026-11-05) ----
+
+enum ApplicationStatus {
+  NEW
+  REVIEWING
+  APPROVED // the STYLIST account was created in the same transaction
+  REJECTED
+}
+
+/** Public request to join the salon as a stylist. Approval (admin or senior stylist) creates the STYLIST account. */
+model StylistApplication {
+  id              String            @id @default(cuid())
+  name            String            @db.VarChar(100)
+  phone           String            @db.VarChar(11) // normalized 09xxxxxxxxx
+  specialties     Json // [{ id, name }] snapshot of the chosen services
+  yearsExperience Int
+  description     String            @db.Text
+  status          ApplicationStatus @default(NEW)
+  internalNote    String?           @db.VarChar(1000) // staff only, never shown to the applicant
+  decidedById     String?
+  decidedBy       User?             @relation("ApplicationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt       DateTime?
+  createdUserId   String?           @unique
+  createdUser     User?             @relation("ApplicationAccount", fields: [createdUserId], references: [id], onDelete: SetNull)
+  ipHash          String?           @db.VarChar(64)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  photos          StylistApplicationPhoto[]
+
+  @@index([status, createdAt])
+  @@index([phone])
+}
+
+/** Private portfolio photo of an application (Upload visibility PRIVATE): admins and senior stylists only. */
+model StylistApplicationPhoto {
+  id            String             @id @default(cuid())
+  applicationId String
+  uploadId      String
+  createdAt     DateTime           @default(now())
+  application   StylistApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  upload        Upload             @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId])
 }

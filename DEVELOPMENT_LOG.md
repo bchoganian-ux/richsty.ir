@@ -91,3 +91,6 @@
 - Stylists: آرش فرزادفر (senior, all services), حامد محمدی, اروین احمدی — accounts with temporary passwords (file outside the project), published team profiles with photos from the Word file, service assignments. No weekly hours given → not bookable yet.
 - Senior stylist: `User.isSeniorStylist` flag (migration), `/stylist/senior/*` read-only views (all bookings, schedules + unavailable times, orders, accounting), «رزرو تایم‌های من» = own bookings; admin toggle (audited). Fixed a hydration bug in the unavailability date pickers found by the full e2e run.
 - Results: tsc clean, unit 309/309, build OK, e2e 252/252.
+
+## 2026-11-05 — Cooperation requests («همکاری با ما»)
+- Owner: senior stylist approves/rejects cooperation requests; approval creates the account automatically. Public /careers form (private photos, honeypot, rate limits), statuses with staff note, notifications to admins + senior stylists, approval transaction (STYLIST account with one-time temp password, services, unpublished team profile, duplicate-phone refusal), profile publish, admin + senior pages, audit.

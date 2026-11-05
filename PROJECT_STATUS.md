@@ -44,6 +44,23 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
+## Cooperation requests «همکاری با ما» — DONE (2026-11-05)
+Migration `stylist_applications` (`StylistApplication`, `StylistApplicationPhoto`). Owner approved the design; approval creates the account automatically (owner: «همونطور خودکار باشه»).
+
+| Area | Status | Notes |
+|---|---|---|
+| Public form `/careers` | Implemented + tested | name, mobile, specialties (active services), years of experience, description, up to 3 private photos (5 MB total, re-encoded, PRIVATE); honeypot; rate limits 3/hour per IP, 2/day per phone. Footer link + sitemap |
+| Statuses | Implemented + tested | NEW → REVIEWING → APPROVED / REJECTED (rejected can be reopened); internal staff note; who/when recorded; audit `application.*` |
+| Reviewers | Implemented + tested | active super admins and senior stylists (checked from the DB in every service call); both get an in-app notification per new request; normal stylists/customers/guests: 403 pages, 404 photos |
+| Approve | Implemented + tested | one transaction: STYLIST account (name + phone from the form, random temp password shown ONCE to the approver, only the hash stored, must change at first login), chosen services assigned, team profile created UNPUBLISHED (bio = description). Refused if the phone already has an account (nothing created); parallel approvals of the same phone → one wins (unique index) |
+| Publish profile | Implemented + tested | admin or senior stylist publishes the new stylist's team profile from the request page |
+| Pages | Implemented + tested | `/admin/applications` (+ detail with link to the created user), `/stylist/senior/applications` (+ detail); light/dark + mobile in the responsive specs |
+| Data minimisation | Implemented | `purgeOldRejectedPhotos(days)` deletes photos of long-rejected requests (for a future cron job; not scheduled yet) |
+| SMS to applicants | Not implemented | no SMS provider yet; the salon calls the applicant |
+| Found by e2e | Fixed | the one-time password disappeared when the page refreshed after approval (form replaced) → approval state kept in the parent review component |
+
+Tests (owner's PC, 2026-11-05): `tsc --noEmit` clean, unit **314/314** (+5 applications), `npm run build` OK, e2e **264/264** (full run 261 + `flows-applications.spec.ts` 3 after its fixes; new pages in the responsive specs).
+
 ## Owner update from "ارش آپدیت سایت.docx" — catalog prices, stylists, senior stylist panel (2026-11-05)
 Migration `20261105183320_senior_stylist` (`User.isSeniorStylist`).
 

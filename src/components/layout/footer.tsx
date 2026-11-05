@@ -93,6 +93,11 @@ export async function Footer() {
               </ul>
             </nav>
           )}
+          <p>
+            <Link href="/careers" className="text-muted hover:text-text" data-testid="footer-careers">
+              همکاری با ما
+            </Link>
+          </p>
           {legal.length > 0 && (
             <nav aria-label="قوانین و مقررات" data-testid="footer-legal">
               <h2 className="mb-3 font-bold">قوانین و مقررات</h2>

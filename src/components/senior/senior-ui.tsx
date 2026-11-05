@@ -4,13 +4,14 @@ import { formatJalaliDateTime } from "@/lib/format";
 import { Card } from "@/components/ui/card";
 
 /** Sub-navigation inside the senior stylist area (read-only views). */
-export function SeniorTabs({ active }: { active: "home" | "bookings" | "schedules" | "orders" | "finance" }) {
+export function SeniorTabs({ active }: { active: "home" | "bookings" | "schedules" | "orders" | "finance" | "applications" }) {
   const tabs = [
     { key: "home", href: "/stylist/senior", label: "نمای سالن" },
     { key: "bookings", href: "/stylist/senior/bookings", label: "رزرو همه آرایشگرها" },
     { key: "schedules", href: "/stylist/senior/schedules", label: "حضور و عدم حضور" },
     { key: "orders", href: "/stylist/senior/orders", label: "سفارش‌ها" },
     { key: "finance", href: "/stylist/senior/finance", label: "حسابداری" },
+    { key: "applications", href: "/stylist/senior/applications", label: "درخواست‌های همکاری" },
   ] as const;
   return (
     <nav aria-label="بخش‌های آرایشگر ارشد" className="mb-4 flex flex-wrap gap-2" data-testid="senior-tabs">
@@ -29,7 +30,7 @@ export function SeniorTabs({ active }: { active: "home" | "bookings" | "schedule
 }
 
 export function ReadOnlyNote() {
-  return <p className="mb-4 text-xs text-muted" data-testid="senior-readonly">فقط مشاهده. تغییرات (تأیید، لغو، بازپرداخت، تسویه) را مدیر سالن انجام می‌دهد.</p>;
+  return <p className="mb-4 text-xs text-muted" data-testid="senior-readonly">فقط مشاهده. تغییرات (تأیید، لغو، بازپرداخت، تسویه) را مدیر سالن انجام می‌دهد. درخواست‌های همکاری را خودتان تأیید یا رد می‌کنید.</p>;
 }
 
 export function History({ rows, label }: { rows: { id: string; toStatus: string; reason: string | null; createdAt: Date; actor: { name: string } | null }[]; label: (s: string) => string }) {
