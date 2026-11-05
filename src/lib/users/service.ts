@@ -76,12 +76,27 @@ export async function changeRole(id: string, role: RoleName, actor: Actor) {
     if (u.deletedAt) throw new UserAdminError("کاربر حذف‌شده قابل ویرایش نیست.");
     if (u.role === role) return u;
     if (isActiveAdmin(u)) assertAnotherActiveAdmin(admins, id);
-    await tx.user.update({ where: { id }, data: { role } });
+    await tx.user.update({ where: { id }, data: { role, ...(role !== "STYLIST" ? { isSeniorStylist: false } : {}) } });
     // A role change ends current sessions so permissions apply immediately.
     await tx.session.deleteMany({ where: { userId: id } });
     return u;
   });
   if (before.role !== role) await audit({ action: "user.role_changed", actorId: actor.id, targetType: "User", targetId: id, ip: actor.ip, meta: { from: before.role, to: role } });
+}
+
+/** «آرایشگر ارشد» on/off. Only for STYLIST accounts; audited. Takes effect on the stylist's next request. */
+export async function setSeniorStylist(id: string, on: boolean, actor: Actor) {
+  const changed = await db.$transaction(async (tx) => {
+    await lockActiveAdmins(tx, actor);
+    const u = await lockUser(tx, id);
+    if (u.deletedAt) throw new UserAdminError("کاربر حذف‌شده قابل ویرایش نیست.");
+    if (u.role !== "STYLIST") throw new UserAdminError("فقط حساب آرایشگر می‌تواند آرایشگر ارشد باشد.");
+    const cur = await tx.user.findUniqueOrThrow({ where: { id }, select: { isSeniorStylist: true } });
+    if (cur.isSeniorStylist === on) return false;
+    await tx.user.update({ where: { id }, data: { isSeniorStylist: on } });
+    return true;
+  });
+  if (changed) await audit({ action: "user.senior_changed", actorId: actor.id, targetType: "User", targetId: id, ip: actor.ip, meta: { to: on } });
 }
 
 /** Deactivating ends all of the user's sessions. */

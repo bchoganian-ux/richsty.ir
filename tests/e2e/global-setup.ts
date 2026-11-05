@@ -16,6 +16,8 @@ export const VICTIM = { phone: "09129990004", password: "e2e-victim-password" };
 /** Second stylist / customer for access-control (IDOR) checks in the booking and shop flows. */
 export const STYLIST2 = { phone: "09129990005", password: "e2e-stylist2-password" };
 export const CUSTOMER2 = { phone: "09129990006", password: "e2e-customer2-password" };
+/** Senior stylist («آرایشگر ارشد»): a STYLIST with isSeniorStylist. */
+export const SENIOR = { phone: "09129990007", password: "e2e-senior-password" };
 /** Uploads written by the e2e server (git-ignored, wiped on every run). */
 export const E2E_UPLOAD_DIR = "uploads/e2e";
 
@@ -35,6 +37,7 @@ export default async function setup() {
   await db.user.create({ data: { name: "مشتری غیرفعال‌شونده", phone: VICTIM.phone, passwordHash: await hash(VICTIM.password, opts), role: "CUSTOMER" } });
   await db.user.create({ data: { name: "آرایشگر دوم", phone: STYLIST2.phone, passwordHash: await hash(STYLIST2.password, opts), role: "STYLIST" } });
   await db.user.create({ data: { name: "مشتری دوم", phone: CUSTOMER2.phone, passwordHash: await hash(CUSTOMER2.password, opts), role: "CUSTOMER" } });
+  await db.user.create({ data: { name: "آرایشگر ارشد تست", phone: SENIOR.phone, passwordHash: await hash(SENIOR.password, opts), role: "STYLIST", isSeniorStylist: true } });
   await db.siteSetting.create({ data: { id: "site", businessName: "ریچ استایل", tagline: "سالن تخصصی آرایش و پیرایش", workingHours: [], socialLinks: [] } });
   await db.menuItem.create({ data: { location: "HEADER", label: "خانه", href: "/", sortOrder: 0 } });
   await db.page.createMany({

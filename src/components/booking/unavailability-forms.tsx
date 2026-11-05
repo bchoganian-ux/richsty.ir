@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { addRecurringBlockAction, addTimeOffAction } from "@/lib/booking/actions";
 import type { FormState } from "@/lib/form";
 import { WEEKDAYS } from "@/lib/cms/schema";
@@ -17,11 +17,17 @@ function jalali(date: string) {
 }
 
 /** Gregorian date input (browser picker) with the Jalali date shown under it. */
+// Uncontrolled on purpose: a value typed before hydration (slow devices) must survive re-renders after a submit.
 function DateField({ id, name, label, required }: { id: string; name: string; label: string; required?: boolean }) {
   const [v, setV] = useState("");
+  // Pick up a value entered before hydration, so the Jalali hint matches what will be sent.
+  useEffect(() => {
+    const el = document.getElementById(id);
+    if (el instanceof HTMLInputElement && el.value) setV(el.value);
+  }, [id]);
   return (
     <div>
-      <Field id={id} name={name} type="date" label={label} required={required} dir="ltr" value={v} onChange={(e) => setV(e.target.value)} />
+      <Field id={id} name={name} type="date" label={label} required={required} dir="ltr" onChange={(e) => setV(e.target.value)} />
       <p className="mt-1 min-h-5 text-xs text-muted" aria-live="polite" data-testid={`${id}-jalali`}>
         {jalali(v)}
       </p>

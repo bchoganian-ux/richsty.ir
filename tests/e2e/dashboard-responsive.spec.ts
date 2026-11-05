@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { ADMIN, CUSTOMER, STYLIST } from "./global-setup";
+import { ADMIN, CUSTOMER, SENIOR, STYLIST } from "./global-setup";
 import { clearRateLimits, horizontalOverflow, loggedInPage } from "./helpers";
 
 // New Phase Three pages, in both projects (desktop + Pixel 7) and both themes.
@@ -7,6 +7,7 @@ const AREAS = [
   { name: "admin", user: ADMIN, paths: ["/admin", "/admin/users", "/admin/users/new", "/admin/audit", "/admin/security", "/admin/profile", "/admin/catalog/services", "/admin/shop/products", "/admin/bookings", "/admin/schedules", "/admin/booking-settings", "/admin/orders", "/admin/finance", "/admin/finance/ledger", "/admin/finance/settings", "/admin/tickets", "/admin/tickets/categories", "/admin/portfolio", "/admin/blog", "/admin/reports", "/admin/system"] },
   { name: "customer", user: CUSTOMER, paths: ["/account", "/account/profile", "/account/security", "/account/bookings", "/book", "/cart", "/account/orders", "/account/wallet", "/account/tickets", "/account/tickets/new", "/notifications"] },
   { name: "stylist", user: STYLIST, paths: ["/stylist", "/stylist/profile", "/stylist/security", "/stylist/bookings", "/stylist/schedule", "/stylist/wallet", "/stylist/tickets"] },
+  { name: "senior", user: SENIOR, paths: ["/stylist/senior", "/stylist/senior/bookings", "/stylist/senior/schedules", "/stylist/senior/orders", "/stylist/senior/finance"] },
 ];
 
 for (const area of AREAS) {

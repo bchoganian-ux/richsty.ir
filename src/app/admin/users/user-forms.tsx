@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { changeRoleAction, createUserAction, deleteUserAction, resetPasswordAction, setStatusAction, updateUserAction } from "@/lib/users/actions";
+import { changeRoleAction, createUserAction, deleteUserAction, resetPasswordAction, setSeniorAction, setStatusAction, updateUserAction } from "@/lib/users/actions";
 import type { FormState } from "@/lib/form";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { ActionForm } from "@/components/ui/action-form";
@@ -138,6 +138,20 @@ function ConfirmActionForm({
         </Button>
       </ActionForm>
     </div>
+  );
+}
+
+export function SeniorForm({ id, senior }: { id: string; senior: boolean }) {
+  return (
+    <ConfirmActionForm
+      action={setSeniorAction}
+      id={id}
+      hidden={{ senior: senior ? "off" : "on" }}
+      label={senior ? "برداشتن دسترسی آرایشگر ارشد" : "تبدیل به آرایشگر ارشد"}
+      confirmText={senior ? "دسترسی آرایشگر ارشد برداشته شود؟" : "این آرایشگر به امور مالی (فقط مشاهده)، همه سفارش‌ها و رزرو و برنامه همه آرایشگرها دسترسی پیدا می‌کند. ادامه می‌دهید؟"}
+      variant="secondary"
+      testId="senior-form"
+    />
   );
 }
 

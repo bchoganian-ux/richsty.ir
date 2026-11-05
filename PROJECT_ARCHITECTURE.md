@@ -197,6 +197,14 @@ Portfolio (consents, entries, auto-generation) · Blog · Reports.
 
 ## 4. Authorization model
 Roles: super_admin, stylist, customer (extra staff roles only if explicitly defined).
+**Senior stylist («آرایشگر ارشد», 2026-11-05):** not a new role but a flag `User.isSeniorStylist` on a STYLIST (cleared on any
+role change; counts only while role = STYLIST). Kept as a flag so every existing STYLIST check, booking party rule and
+IDOR filter stays unchanged: for his own bookings a senior is a normal stylist (`/stylist/bookings` = «رزرو تایم‌های من»).
+Extra area `/stylist/senior/*`, guarded per page by `requireSeniorStylistPage()` (anyone else → HTTP 403): read-only views of
+all stylists' bookings (`/bookings`, detail without customer phone/photos), weekly schedules + unavailable times (without
+private notes), all shop orders (no phone/address) and accounting (reconcile status, balances, settlements, ledger; no
+reversals, refunds, payouts, CSV or settings). No server actions exist for this area, so it cannot change data. Only an
+admin toggles the flag (`setSeniorStylist`, audited as `user.senior_changed`), from /admin/users/[id].
 Policies per model: customers see only their own rows; stylists see only bookings/tickets/photos
 assigned to them; super_admin sees all, with audit logging on sensitive actions. All checks server-side.
 

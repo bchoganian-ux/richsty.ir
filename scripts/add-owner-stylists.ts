@@ -34,7 +34,7 @@ export const OWNER_STYLISTS: StylistDef[] = [
     title: "آرایشگر و گریمور داماد",
     bio: "حامد محمدی دارای مدرک گریم تخصصی داماد است. گریم داماد و گریم ویژه داماد تخصص اصلی اوست و در مدل‌های مو کلاسیک و فشن، رنگ مو، ابرو، فیشیال پوست و ماساژ نیز خدمت می‌کند.",
     specialties: ["گریم تخصصی داماد", "مدل مو کلاسیک و فشن", "رنگ مو"],
-    services: ["classic-haircut", "fashion-haircut", "massage", "skin-facial", "skin-facial-special", "eyebrows", "natural-hair-color", "fantasy-hair-color", "groom-makeup", "groom-makeup-special"],
+    services: ["classic-haircut", "fashion-haircut", "massage", "skin-facial", "skin-facial-special", "eyebrows", "natural-hair-color", "fantasy-hair-color", "groom-makeup", "groom-makeup-special", "hair-botox"], // hair-botox: owner 2026-11-05 «همه»
   },
   {
     name: "اروین احمدی",

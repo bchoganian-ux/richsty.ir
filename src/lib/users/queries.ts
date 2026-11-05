@@ -38,6 +38,7 @@ export async function getUserForAdmin(id: string) {
       phone: true,
       email: true,
       role: true,
+      isSeniorStylist: true,
       status: true,
       deletedAt: true,
       lastLoginAt: true,

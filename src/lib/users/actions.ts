@@ -15,7 +15,7 @@ import { logger } from "@/lib/logger";
 import { rateLimit } from "@/lib/rate-limit";
 import { passwordSchema } from "@/lib/validation";
 import { profileFromForm, profileSchema, roleSchema, statusSchema, userCreateSchema, userEditSchema, userFromForm } from "./schema";
-import { changeOwnPassword, changeRole, createUser, resetPassword, setStatus, softDeleteUser, updateOwnProfile, updateUser, UserAdminError } from "./service";
+import { changeOwnPassword, changeRole, createUser, resetPassword, setStatus, softDeleteUser, updateOwnProfile, updateUser, UserAdminError, setSeniorStylist } from "./service";
 
 const ADMIN = ["SUPER_ADMIN"] as const;
 const FIX_ERRORS = "لطفاً خطاهای فرم را برطرف کنید.";
@@ -89,6 +89,20 @@ export async function changeRoleAction(_p: FormState, fd: FormData): Promise<For
   }
   userPaths(id.data);
   return done("نقش کاربر تغییر کرد.");
+}
+
+export async function setSeniorAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const who = await adminActor();
+  const id = idSchema.safeParse(fd.get("id"));
+  const on = fd.get("senior");
+  if (!id.success || (on !== "on" && on !== "off")) return { error: FAILED };
+  try {
+    await setSeniorStylist(id.data, on === "on", who);
+  } catch (e) {
+    return failure(e);
+  }
+  userPaths(id.data);
+  return done(on === "on" ? "این آرایشگر، آرایشگر ارشد شد." : "دسترسی آرایشگر ارشد برداشته شد.");
 }
 
 export async function setStatusAction(_p: FormState, fd: FormData): Promise<FormState> {

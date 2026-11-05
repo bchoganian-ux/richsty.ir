@@ -37,7 +37,7 @@ import { cn } from "@/lib/cn";
 type Item = { href: string; label: string; icon: LucideIcon; group?: string };
 
 // Icons are components, so the lists live here (client side) and pages pick one by name.
-const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
+const NAVS: Record<"admin" | "customer" | "stylist" | "senior", Item[]> = {
   admin: [
     { href: "/admin", label: "داشبورد", icon: LayoutDashboard },
     { href: "/admin/reports", label: "گزارش‌ها", icon: BarChart3 },
@@ -96,6 +96,21 @@ const NAVS: Record<"admin" | "customer" | "stylist", Item[]> = {
     { href: "/stylist/profile", label: "پروفایل", icon: UserRound },
     { href: "/stylist/security", label: "امنیت", icon: ShieldCheck },
   ],
+  senior: [
+    { href: "/stylist", label: "نمای کلی", icon: LayoutDashboard },
+    { href: "/stylist/bookings", label: "رزرو تایم‌های من", icon: CalendarCheck },
+    { href: "/stylist/schedule", label: "برنامه کاری", icon: CalendarClock },
+    { href: "/stylist/wallet", label: "کیف پول و تسویه", icon: Wallet },
+    { href: "/stylist/tickets", label: "تیکت‌ها", icon: LifeBuoy },
+    { href: "/stylist/senior", label: "نمای سالن", icon: Landmark, group: "آرایشگر ارشد" },
+    { href: "/stylist/senior/bookings", label: "رزرو همه آرایشگرها", icon: CalendarCheck },
+    { href: "/stylist/senior/schedules", label: "حضور و عدم حضور", icon: CalendarClock },
+    { href: "/stylist/senior/orders", label: "سفارش‌ها", icon: ShoppingBag },
+    { href: "/stylist/senior/finance", label: "حسابداری", icon: Wallet },
+    { href: "/notifications", label: "اعلان‌ها", icon: Bell },
+    { href: "/stylist/profile", label: "پروفایل", icon: UserRound },
+    { href: "/stylist/security", label: "امنیت", icon: ShieldCheck },
+  ],
 };
 
 export function SideNav({ variant, label }: { variant: keyof typeof NAVS; label: string }) {
@@ -105,7 +120,7 @@ export function SideNav({ variant, label }: { variant: keyof typeof NAVS; label:
   return (
     <nav aria-label={label} className="flex flex-wrap gap-1 md:flex-col" data-testid={variant === "admin" ? "admin-nav" : "dashboard-nav"}>
       {items.map(({ href, label: text, icon: Icon, group }) => {
-        const active = href === root ? path === href : path === href || path.startsWith(`${href}/`);
+        const active = href === root || href === "/stylist/senior" ? path === href : path === href || path.startsWith(`${href}/`);
         return [
           group && (
             <p key={`g-${group}`} className="w-full px-3 pt-3 pb-1 text-xs font-medium text-muted">

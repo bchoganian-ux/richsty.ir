@@ -30,6 +30,16 @@ export async function requireRolePage(allowed: readonly Role[], nextPath?: strin
   return { user, forbidden: false as boolean };
 }
 
+/** «آرایشگر ارشد» = an active STYLIST with isSeniorStylist. For pages: anyone else gets HTTP 403. */
+export function isSeniorStylist(user: { role: Role; isSeniorStylist: boolean }) {
+  return user.role === "STYLIST" && user.isSeniorStylist;
+}
+export async function requireSeniorStylistPage(nextPath?: string) {
+  const user = await requireUser(nextPath);
+  if (!isSeniorStylist(user)) forbidden();
+  return user;
+}
+
 /** For server actions and route handlers: throws if not allowed (also while a password change is pending). */
 export async function assertRole(allowed: readonly Role[]) {
   const user = await getCurrentUser();

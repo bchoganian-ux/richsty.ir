@@ -85,3 +85,9 @@
 - Migration `service_optional_price_icon` (price/duration nullable, `Service.icon`; table name fixed to `Service` for Linux hosts). Empty price/duration shows «تعیین نشده» and is never bookable. Icon allow-list extended; icon picker in the admin service form; icons on public cards/page/home. `npm run catalog:add-services` added the owner's 15 services to the main DB (idempotent; «گیریم داماد» → «گریم داماد»).
 - Found: two older migrations use lowercase table names (Windows-generated) — must be handled before a Linux deploy (recorded in PROJECT_STATUS).
 - Results: tsc clean, unit 307/307, build OK, e2e 239/239.
+
+## 2026-11-05 — Owner update (Word file): catalog prices, three stylists, senior stylist panel
+- Catalog: 17 active services with prices (toman ×10) and durations, renames, 6 new, 4 retired (deactivated, not deleted); thinner icons. Owner updates: بوتاکس مو 40 min / 1,500,000 toman, offered by all stylists; Arash's phone corrected to 09000000001.
+- Stylists: آرش فرزادفر (senior, all services), حامد محمدی, اروین احمدی — accounts with temporary passwords (file outside the project), published team profiles with photos from the Word file, service assignments. No weekly hours given → not bookable yet.
+- Senior stylist: `User.isSeniorStylist` flag (migration), `/stylist/senior/*` read-only views (all bookings, schedules + unavailable times, orders, accounting), «رزرو تایم‌های من» = own bookings; admin toggle (audited). Fixed a hydration bug in the unavailability date pickers found by the full e2e run.
+- Results: tsc clean, unit 309/309, build OK, e2e 252/252.

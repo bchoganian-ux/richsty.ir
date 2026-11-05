@@ -23,7 +23,7 @@ import { assertRole, ForbiddenError } from "@/lib/auth/guard";
 import { decryptSecret, encryptSecret } from "@/lib/auth/crypto";
 import { generateRecoveryCodes, hashRecoveryCode, verifyTotp } from "@/lib/auth/totp";
 import { confirmEnrollment, disableTwoFactor, startEnrollment, verifySecondFactor, TwoFactorError } from "@/lib/auth/two-factor";
-import { changeOwnPassword, changeRole, createUser, resetPassword, setStatus, softDeleteUser, UserAdminError } from "@/lib/users/service";
+import { changeOwnPassword, changeRole, createUser, resetPassword, setSeniorStylist, setStatus, softDeleteUser, UserAdminError } from "@/lib/users/service";
 import { getUserMetrics, listAuditLogs, listUsers } from "@/lib/users/queries";
 import { auditQuerySchema, generateTempPassword, userListQuerySchema } from "@/lib/users/schema";
 import * as actions from "@/lib/users/actions";
@@ -344,5 +344,29 @@ describe("login session fields", () => {
     expect(v?.user).toMatchObject({ mustChangePassword: true, twoFactorEnabled: true });
     expect(JSON.stringify(v)).not.toMatch(/passwordHash|totpSecretEnc|v1\.x/);
     expect(hashToken("a")).toHaveLength(64);
+  });
+});
+
+describe("senior stylist (آرایشگر ارشد)", () => {
+  it("admin turns it on for a stylist only; audited; the session carries it; a role change clears it", async () => {
+    const admin = await mkUser("SUPER_ADMIN");
+    const stylist = await mkUser("STYLIST");
+    const customer = await mkUser("CUSTOMER");
+    await expect(setSeniorStylist(customer.id, true, actorOf(admin))).rejects.toThrow(UserAdminError);
+    await setSeniorStylist(stylist.id, true, actorOf(admin));
+    await setSeniorStylist(stylist.id, true, actorOf(admin)); // repeat = no-op, one audit row
+    expect(await db.auditLog.count({ where: { action: "user.senior_changed", targetId: stylist.id } })).toBe(1);
+    const v = await validateSessionToken((await createSession(stylist.id)).token);
+    expect(v?.user.isSeniorStylist).toBe(true);
+    await changeRole(stylist.id, "CUSTOMER", actorOf(admin));
+    expect((await db.user.findUniqueOrThrow({ where: { id: stylist.id } })).isSeniorStylist).toBe(false);
+  });
+
+  it("only an admin can call the action; a stylist (even a senior one) cannot promote anyone", async () => {
+    const senior = await mkUser("STYLIST", { isSeniorStylist: true });
+    const other = await mkUser("STYLIST");
+    await loginAs(senior);
+    await expect(actions.setSeniorAction(undefined, fd({ id: other.id, senior: "on" }))).rejects.toThrow();
+    expect((await db.user.findUniqueOrThrow({ where: { id: other.id } })).isSeniorStylist).toBe(false);
   });
 });

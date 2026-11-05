@@ -9,7 +9,7 @@ import { Forbidden } from "@/components/forbidden";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { StatusPill } from "@/components/admin/row-actions";
 import { Card } from "@/components/ui/card";
-import { DeleteUserForm, EditUserForm, ResetPasswordForm, RoleForm, StatusForm } from "../user-forms";
+import { DeleteUserForm, EditUserForm, ResetPasswordForm, RoleForm, SeniorForm, StatusForm } from "../user-forms";
 
 export const metadata: Metadata = { title: "جزئیات کاربر", robots: { index: false } };
 
@@ -70,6 +70,12 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               ) : (
                 <Card className="space-y-5">
                   <RoleForm id={u.id} role={u.role} />
+                  {u.role === "STYLIST" && (
+                    <div className="border-t border-border pt-4">
+                      <p className="mb-2 text-sm text-muted">{u.isSeniorStylist ? "این حساب «آرایشگر ارشد» است." : "آرایشگر ارشد: دسترسی مشاهده امور مالی، همه سفارش‌ها و رزرو و برنامه همه آرایشگرها."}</p>
+                      <SeniorForm id={u.id} senior={u.isSeniorStylist} />
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-6 border-t border-border pt-4">
                     <StatusForm id={u.id} status={u.status} />
                     <ResetPasswordForm id={u.id} />

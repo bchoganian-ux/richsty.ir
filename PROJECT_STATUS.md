@@ -44,6 +44,21 @@ auditable ledger, shop, consent-aware automatic before/after portfolio, tickets,
 Tests (owner's PC, 2026-10-30): unit **70/70** (31 old + 39 new), `tsc --noEmit` clean, `npm run build` OK,
 e2e **41/41** (21 old + 20 new: `tests/e2e/admin-cms.spec.ts` 8, `tests/e2e/admin-responsive.spec.ts` 6 × desktop + 6 × mobile).
 
+## Owner update from "ارش آپدیت سایت.docx" — catalog prices, stylists, senior stylist panel (2026-11-05)
+Migration `20261105183320_senior_stylist` (`User.isSeniorStylist`).
+
+| Area | Status | Notes |
+|---|---|---|
+| Catalog | Done (main DB) | `npm run catalog:add-services` (idempotent): 17 active services with duration + price (toman ×10 → rials): 11 updated/renamed (فیشیال پوست → فیشیال پوست عادی, ابرو مدل نچرال → ابرو, مدل های ژورنالی → مدل ژورنالی, مدل استایل ریش بلند → استایل ریش بلند), 6 new (فیشیال پوست ویژه, رنگ مدل نچرال, رنگ مدل فانتزی, پروتز سر, گریم داماد ویژه, ماساژ). بوتاکس مو = 40 min / 1,500,000 toman (owner's later update). «کرایتن» in the file saved as «کراتین» |
+| Retired services | Done | not on the new list → deactivated (kept, not deleted): ابرو مدل فانتزی, فر مو سه ماهه (the file lists «فرموی موقت» twice — ask the owner whether the second line meant فر مو سه ماهه), ترمیم مو, ترمیم مو های آسیب دیده |
+| Icons | Done | thinner line icons (stroke 1.5, theme colour), new: paintbrush, layers, award, massage, leaf |
+| Stylists | Done (main DB) | `npm run team:add-stylists -- --photos <dir> --passwords-out <file>` (idempotent): آرش فرزادفر (09000000001, senior, all 17 services), حامد محمدی (11 services incl. بوتاکس مو), اروین احمدی (8 services incl. بوتاکس مو) — بوتاکس مو for all stylists per the owner's later reply «نه همه». Team profiles published with the photos from the Word file (re-encoded by the upload pipeline) and short bios. Temporary passwords (change required at first login) written to a file outside the project for the owner |
+| Weekly schedules | **Owner** | none given → the three stylists have no working hours yet, so no bookable slots until hours are set (stylist panel or /admin/schedules) |
+| Senior stylist panel | Implemented + tested | see PROJECT_ARCHITECTURE §4; read-only; e2e: senior can, stylist/customer/admin 403, guest → login, admin toggle audited, own bookings separate |
+| Fix found by the full e2e run | Fixed | unavailability date pickers were controlled inputs: a date typed before hydration was wiped on the next re-render (failed only on a slow full run) → uncontrolled, hint synced on mount |
+
+Tests (owner's PC, 2026-11-05): `tsc --noEmit` clean, unit **309/309** (+2 senior), `npm run build` OK, e2e **252/252** (+3 `senior.spec.ts`, +5 senior pages × light/dark in the dashboard responsive spec, desktop + mobile).
+
 ## Owner's service list + optional price/duration + service icons — DONE (2026-11-02)
 Migration `20261101204536_service_optional_price_icon` (`Service.priceRials` / `durationMin` nullable, new `Service.icon`).
 

@@ -7,7 +7,7 @@ export default async function StylistLayout({ children }: { children: ReactNode 
   const user = await getCurrentUser();
   if (user?.role !== "STYLIST" || user.mustChangePassword) return children;
   return (
-    <DashboardLayout variant="stylist" navLabel="منوی پنل آرایشگر">
+    <DashboardLayout variant={user.isSeniorStylist ? "senior" : "stylist"} navLabel="منوی پنل آرایشگر">
       {children}
     </DashboardLayout>
   );

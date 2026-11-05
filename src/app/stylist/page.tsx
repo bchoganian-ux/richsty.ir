@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, CalendarCheck, Wallet } from "lucide-react";
+import { CalendarClock, CalendarCheck, Landmark, Wallet } from "lucide-react";
 import { requireRolePage } from "@/lib/auth/guard";
 import { db } from "@/lib/db";
 import { Forbidden } from "@/components/forbidden";
@@ -55,8 +55,9 @@ export default async function StylistPage() {
           )}
         </Card>
         <div className="grid gap-4 md:grid-cols-2">
-          <LinkCard href="/stylist/bookings" icon={CalendarCheck} title="نوبت‌های من" text={`${toPersianDigits(String(open))} نوبت باز، ${toPersianDigits(String(pending))} در انتظار تأیید شما`} testId="overview-bookings" />
+          <LinkCard href="/stylist/bookings" icon={CalendarCheck} title={user.isSeniorStylist ? "رزرو تایم‌های من" : "نوبت‌های من"} text={`${toPersianDigits(String(open))} نوبت باز، ${toPersianDigits(String(pending))} در انتظار تأیید شما`} testId="overview-bookings" />
           <LinkCard href="/stylist/schedule" icon={CalendarClock} title="برنامه کاری" text="ساعات کاری، استراحت و مرخصی." />
+          {user.isSeniorStylist && <LinkCard href="/stylist/senior" icon={Landmark} title="آرایشگر ارشد" text="رزرو و برنامه همه آرایشگرها، سفارش‌ها و حسابداری (فقط مشاهده)." testId="overview-senior" />}
           <LinkCard href="/stylist/wallet" icon={Wallet} title="کیف پول و تسویه" text="سهم شما از نوبت‌های انجام‌شده و پرداخت‌ها." testId="overview-wallet" />
         </div>
       </div>
