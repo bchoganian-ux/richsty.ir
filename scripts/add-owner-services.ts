@@ -30,7 +30,7 @@ export const OWNER_SERVICES: Entry[] = [
   { slug: "long-beard-styling", name: "استایل ریش بلند", icon: "beard", durationMin: 30, priceRials: toman(300_000) },
   { slug: "temporary-curls", name: "فر مو موقت", icon: "waves", durationMin: 120, priceRials: toman(1_500_000) },
   { slug: "massage", name: "ماساژ", icon: "massage", durationMin: 30, priceRials: toman(1_000_000) },
-  { slug: "hair-botox", name: "بوتاکس مو", icon: "syringe", durationMin: 30, priceRials: toman(500_000) },
+  { slug: "hair-botox", name: "بوتاکس مو", icon: "syringe", durationMin: 40, priceRials: toman(1_500_000) }, // owner update 2026-11-05: 40 min, 1,500,000 toman
 ];
 
 /** Earlier services that are not on the current list: kept, but hidden from the site (isActive = false). */
