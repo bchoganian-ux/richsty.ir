@@ -1,4 +1,4 @@
-import { Bandage, Brush, Camera, Crown, Droplet, Eye, Flower2, Gem, Hand, Palette, Scissors, ScissorsLineDashed, Smile, Sparkles, Sprout, Star, Syringe, UserRound, WandSparkles, Waves, Wind, type LucideIcon } from "lucide-react";
+import { Award, Bandage, HandHeart, Layers, Leaf, Paintbrush, Brush, Camera, Crown, Droplet, Eye, Flower2, Gem, Hand, Palette, Scissors, ScissorsLineDashed, Smile, Sparkles, Sprout, Star, Syringe, UserRound, WandSparkles, Waves, Wind, type LucideIcon } from "lucide-react";
 
 /** Allow-list of icons an admin can pick for a service category or a service (stored by name). */
 export const CATEGORY_ICONS: Record<string, { icon: LucideIcon; label: string }> = {
@@ -23,10 +23,16 @@ export const CATEGORY_ICONS: Record<string, { icon: LucideIcon; label: string }>
   sprout: { icon: Sprout, label: "ترمیم / رشد" },
   bandage: { icon: Bandage, label: "مراقبت و درمان" },
   syringe: { icon: Syringe, label: "بوتاکس / تزریق" },
+  paintbrush: { icon: Paintbrush, label: "رنگ فانتزی" },
+  layers: { icon: Layers, label: "پروتز سر" },
+  award: { icon: Award, label: "ویژه" },
+  massage: { icon: HandHeart, label: "ماساژ" },
+  leaf: { icon: Leaf, label: "مراقبت طبیعی" },
 };
 export const CATEGORY_ICON_NAMES = Object.keys(CATEGORY_ICONS);
 
 export function CategoryIcon({ name, className }: { name: string; className?: string }) {
   const Icon = (CATEGORY_ICONS[name] ?? CATEGORY_ICONS.scissors).icon;
-  return <Icon className={className} aria-hidden />;
+  // Thin, single-colour line icons (stroke follows the theme's text colour token through currentColor).
+  return <Icon className={className} strokeWidth={1.5} aria-hidden />;
 }
