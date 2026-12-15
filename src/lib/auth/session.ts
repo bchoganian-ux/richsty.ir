@@ -16,6 +16,8 @@ export type SessionUser = {
   mustChangePassword: boolean;
   isSeniorStylist: boolean;
   twoFactorEnabled: boolean;
+  salonId: string | null;
+  ownedSalonId: string | null;
 };
 
 export function generateToken(): string {
@@ -50,7 +52,22 @@ export async function validateSessionToken(
   const session = await db.session.findUnique({
     where: { id },
     include: {
-      user: { select: { id: true, name: true, phone: true, email: true, role: true, status: true, deletedAt: true, mustChangePassword: true, isSeniorStylist: true, totpEnabledAt: true } },
+      user: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          email: true,
+          role: true,
+          status: true,
+          deletedAt: true,
+          mustChangePassword: true,
+          isSeniorStylist: true,
+          totpEnabledAt: true,
+          salonId: true,
+          ownedSalon: { select: { id: true } },
+        },
+      },
     },
   });
   if (!session) return null;
@@ -59,9 +76,14 @@ export async function validateSessionToken(
     await db.session.deleteMany({ where: { id } });
     return null;
   }
-  const { deletedAt, totpEnabledAt, ...rest } = session.user;
+  const { deletedAt, totpEnabledAt, ownedSalon, ...rest } = session.user;
   // The senior flag only counts for stylists (a changed role never keeps it).
-  const user: SessionUser = { ...rest, isSeniorStylist: rest.role === "STYLIST" && rest.isSeniorStylist, twoFactorEnabled: !!totpEnabledAt };
+  const user: SessionUser = {
+    ...rest,
+    isSeniorStylist: rest.role === "STYLIST" && rest.isSeniorStylist,
+    twoFactorEnabled: !!totpEnabledAt,
+    ownedSalonId: ownedSalon?.id ?? null,
+  };
   if (deletedAt || user.status !== "ACTIVE") {
     await db.session.deleteMany({ where: { userId: user.id } });
     return null;

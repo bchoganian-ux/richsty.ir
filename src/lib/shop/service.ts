@@ -9,7 +9,7 @@ import { ORDER_STATUS_LABELS } from "./order-state";
 
 export class ShopError extends Error {}
 
-type Actor = { id: string; role: "SUPER_ADMIN" | "STYLIST" | "CUSTOMER"; ip?: string | null };
+type Actor = { id: string; role: "SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER"; ip?: string | null };
 export const MAX_QTY = 20;
 const TX_OPTS = { maxWait: 15_000, timeout: 20_000, isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
 

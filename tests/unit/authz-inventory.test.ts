@@ -47,6 +47,7 @@ const PUBLIC_ACTIONS: Record<string, string> = {
   "auth/actions.ts:verifyTwoFactorAction": "needs the pending login-challenge cookie; rate limited",
   "cms/content-actions.ts:submitContactAction": "public contact form; rate limited",
   "applications/actions.ts:submitApplicationAction": "public cooperation form; honeypot, rate limited per IP and phone; creates a request only",
+  "salons/actions.ts:registerSalonAction": "public salon registration; creates SALON_OWNER + Salon with unique phone",
 };
 const PUBLIC_ROUTES: Record<string, string> = {
   "api/health/route.ts": "uptime check; no data",

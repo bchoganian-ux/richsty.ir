@@ -30,8 +30,9 @@ export async function financeTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise
 }
 
 /** System wallets (no owner). Those that may go negative represent money outside the system. */
-export const SYSTEM_WALLETS: Record<Exclude<WalletType, "CUSTOMER" | "STYLIST">, { allowNegative: boolean }> = {
+export const SYSTEM_WALLETS: Record<Exclude<WalletType, "CUSTOMER" | "STYLIST" | "SALON_OWNER">, { allowNegative: boolean }> = {
   SALON_REVENUE: { allowNegative: false },
+  PLATFORM_REVENUE: { allowNegative: false },
   GATEWAY_CLEARING: { allowNegative: true },
   CASH_CLEARING: { allowNegative: true },
   PAYOUT_CLEARING: { allowNegative: true },
@@ -47,8 +48,8 @@ export async function ensureWallet(w: WalletRef, client: Tx | typeof db = db): P
   const key = walletKey(w);
   const found = await client.wallet.findUnique({ where: { key }, select: { id: true } });
   if (found) return found.id;
-  if ((w.type === "CUSTOMER" || w.type === "STYLIST") && !w.ownerId) throw new LedgerError("کیف پول کاربر بدون مالک ممکن نیست.");
-  const allowNegative = w.type === "CUSTOMER" || w.type === "STYLIST" ? false : SYSTEM_WALLETS[w.type].allowNegative;
+  if ((w.type === "CUSTOMER" || w.type === "STYLIST" || w.type === "SALON_OWNER") && !w.ownerId) throw new LedgerError("کیف پول کاربر بدون مالک ممکن نیست.");
+  const allowNegative = w.type === "CUSTOMER" || w.type === "STYLIST" || w.type === "SALON_OWNER" ? false : SYSTEM_WALLETS[w.type].allowNegative;
   try {
     return (await client.wallet.create({ data: { key, type: w.type, ownerId: w.ownerId ?? null, allowNegative }, select: { id: true } })).id;
   } catch (e) {

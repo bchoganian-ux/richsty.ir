@@ -18,7 +18,7 @@ export const TICKET_STATUS_LABELS: Record<TicketStatusName, string> = {
 export const TICKET_PRIORITY_LABELS: Record<TicketPriorityName, string> = { LOW: "کم", NORMAL: "عادی", HIGH: "زیاد", URGENT: "فوری" };
 
 export type TicketParty = "CUSTOMER" | "STYLIST" | "ADMIN";
-export type Viewer = { id: string; role: "SUPER_ADMIN" | "STYLIST" | "CUSTOMER" };
+export type Viewer = { id: string; role: "SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER" };
 export type TicketAccessInfo = { customerId: string; bookingStylistId: string | null };
 
 /** The viewer's role on this ticket, or null (no access → treated as "not found"). */

@@ -12,7 +12,7 @@ import { Prisma } from "@/generated/prisma/client";
 // publishing makes re-encoded public copies; unpublishing/withdrawal deletes those copies.
 
 export class PortfolioError extends Error {}
-type Actor = { id: string; role: "SUPER_ADMIN" | "STYLIST" | "CUSTOMER"; ip?: string | null };
+type Actor = { id: string; role: "SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER"; ip?: string | null };
 type Tx = Prisma.TransactionClient;
 const TX = { maxWait: 15_000, timeout: 30_000, isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
 

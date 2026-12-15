@@ -1,7 +1,12 @@
-# Rich Style (ریچ استایل)
+# ریچ استایل مشهد (Rich Style Mashhad)
 
-Barber & beauty salon platform. Next.js 16 · Prisma 7 · MariaDB · Tailwind 4.
-Read `CLAUDE.md` and `PROJECT_STATUS.md` before working on the code.
+پلتفرم جامع رزرو آنلاین و مدیریت **آرایشگاه‌های زنانه و مردانه مشهد** (Multi-Salon Marketplace).
+Next.js 16 · Prisma 7 · MariaDB · Tailwind 4 · فارسی (RTL).
+
+- **مستند جامع معماری و ادامه توسعه (AI Handoff):** [`PROJECT_HANDOFF.md`](./PROJECT_HANDOFF.md)
+- **وضعیت و تاریخچه پروژه:** [`PROJECT_STATUS.md`](./PROJECT_STATUS.md)
+- **مخزن گیت‌هاب:** https://github.com/bchoganian-ux/richsty.ir
+- **ویرایش آنلاین (VS Code Web):** https://github.dev/bchoganian-ux/richsty.ir
 
 ## راه‌اندازی روی ویندوز (لوکال)
 
@@ -29,7 +34,8 @@ GRANT ALL ON `prisma\_migrate\_shadow\_db%`.* TO 'richstyle'@'localhost';
 ```powershell
 npm.cmd install
 npx.cmd prisma migrate dev
-npm.cmd run db:seed      # ساخت مدیر کل از مقادیر SEED_ADMIN_* در .env
+npm.cmd run db:seed            # ساخت مدیر کل از مقادیر SEED_ADMIN_* در .env
+npm.cmd run seed:marketplace   # افزودن داده‌های نمونه مشهد (۴ سالن، ۱۰ آرایشگر، پلن‌ها، نمونه‌کار و وبلاگ)
 npm.cmd run dev
 ```
 

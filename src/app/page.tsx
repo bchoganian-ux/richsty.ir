@@ -1,31 +1,53 @@
 import type { Metadata } from "next";
-import { getHomeSections, getPublishedTeam } from "@/lib/cms/content-queries";
+import { getPublishedTeam } from "@/lib/cms/content-queries";
 import { getSiteSettings } from "@/lib/cms/queries";
 import { pageMetadata, siteUrl } from "@/lib/seo";
 import { jsonLd, localBusinessJsonLd } from "@/lib/seo-jsonld";
 import { getPriceUnit } from "@/lib/catalog/queries";
 import { cachedPublicPortfolio, cachedPublicPosts, cachedServiceCatalog } from "@/lib/public-cache";
-import { HomeSections } from "@/components/home/home-sections";
+import {
+  getActiveSubscriptionPlans,
+  getMarketplaceStats,
+  getMonetizationSettings,
+  getPublicSalons,
+} from "@/lib/salons/queries";
+import { MarketplaceHome } from "@/components/home/marketplace-home";
 
 export function generateMetadata(): Promise<Metadata> {
   return pageMetadata({ path: "/" });
 }
 
 export default async function HomePage() {
-  const [sections, settings] = await Promise.all([getHomeSections(), getSiteSettings()]);
-  const has = (t: string) => sections.some((s) => s.type === t);
-  const [team, catalog, unit, portfolio, posts] = await Promise.all([
-    has("TEAM") ? getPublishedTeam() : [],
-    has("SERVICES_PLACEHOLDER") ? cachedServiceCatalog() : { categories: [], services: [] },
+  const [settings, salons, stats, team, catalog, unit, portfolio, posts, plans, monetization] = await Promise.all([
+    getSiteSettings(),
+    getPublicSalons({ take: 8 }),
+    getMarketplaceStats(),
+    getPublishedTeam(),
+    cachedServiceCatalog(),
     getPriceUnit(),
-    has("PORTFOLIO") ? cachedPublicPortfolio({ take: 8 }).then((r) => r.items) : [],
-    has("LATEST_POSTS") ? cachedPublicPosts({ page: 1, take: 3 }).then((r) => r.posts).catch(() => []) : [],
+    cachedPublicPortfolio({ take: 8 }).then((r) => r.items).catch(() => []),
+    cachedPublicPosts({ page: 1, take: 3 }).then((r) => r.posts).catch(() => []),
+    getActiveSubscriptionPlans(),
+    getMonetizationSettings(),
   ]);
+
   const business = localBusinessJsonLd(settings, `${siteUrl()}/`);
+
   return (
     <>
       {business && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(business) }} />}
-      <HomeSections sections={sections} settings={settings} team={team} catalog={catalog} unit={unit} portfolio={portfolio} posts={posts} />
+      <MarketplaceHome
+        settings={settings}
+        salons={salons}
+        stats={stats}
+        catalog={catalog}
+        unit={unit}
+        team={team}
+        portfolio={portfolio}
+        posts={posts}
+        plans={plans}
+        enableSubscriptions={monetization.enableSubscriptions}
+      />
     </>
   );
 }

@@ -11,7 +11,7 @@ import { formatMoney } from "@/lib/money";
 // no commission percent -> no settlements; refunds and adjustments are admin-only with a reason.
 
 export class FinanceError extends Error {}
-type Actor = { id: string; role: "SUPER_ADMIN" | "STYLIST" | "CUSTOMER"; ip?: string | null };
+type Actor = { id: string; role: "SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER"; ip?: string | null };
 const adminOnly = (a: Actor) => {
   if (a.role !== "SUPER_ADMIN") throw new FinanceError("فقط مدیر کل.");
 };
@@ -45,10 +45,15 @@ export async function setStylistCommission(stylistId: string, percent: number | 
   await audit({ action: "finance.settings_updated", actorId: actor.id, targetType: "StylistCommission", targetId: stylistId, ip: actor.ip, meta: { percent } });
 }
 
-/** Salon commission for a stylist: override, else global; null = settlements disabled. */
+/** Salon commission for a stylist: individual override -> stylist's salon default -> global; null = settlements disabled. */
 export async function commissionFor(stylistId: string, client: Tx | typeof db = db) {
   const o = await client.stylistCommission.findUnique({ where: { stylistId } });
   if (o) return o.salonCommissionPercent;
+  const u = await client.user.findUnique({
+    where: { id: stylistId },
+    select: { salon: { select: { defaultStylistCommissionPercent: true } } },
+  });
+  if (u?.salon) return u.salon.defaultStylistCommissionPercent;
   return (await client.financeSetting.findUnique({ where: { id: "finance" } }))?.salonCommissionPercent ?? null;
 }
 

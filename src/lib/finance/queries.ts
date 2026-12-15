@@ -9,11 +9,12 @@ import { reconcile } from "./reconcile";
 
 // Read side of finance. User-facing queries take the signed-in user's id and return only their data.
 
-export const LEDGER_TYPES = ["PAYMENT", "MANUAL_PAYMENT", "SETTLEMENT", "PAYOUT", "REFUND", "ADJUSTMENT", "REVERSAL"] as const;
+export const LEDGER_TYPES = ["PAYMENT", "MANUAL_PAYMENT", "SETTLEMENT", "SUBSCRIPTION_PAYMENT", "PAYOUT", "REFUND", "ADJUSTMENT", "REVERSAL"] as const;
 export const LEDGER_TYPE_LABELS: Record<(typeof LEDGER_TYPES)[number], string> = {
   PAYMENT: "پرداخت آنلاین",
   MANUAL_PAYMENT: "پرداخت دستی",
   SETTLEMENT: "تسویه آرایشگر",
+  SUBSCRIPTION_PAYMENT: "پرداخت اشتراک سالن",
   PAYOUT: "پرداخت به آرایشگر",
   REFUND: "بازپرداخت",
   ADJUSTMENT: "اصلاحیه مدیر",
@@ -22,7 +23,9 @@ export const LEDGER_TYPE_LABELS: Record<(typeof LEDGER_TYPES)[number], string> =
 export const WALLET_LABELS: Record<string, string> = {
   CUSTOMER: "کیف پول مشتری",
   STYLIST: "کیف پول آرایشگر",
+  SALON_OWNER: "کیف پول مدیر سالن",
   SALON_REVENUE: "درآمد سالن",
+  PLATFORM_REVENUE: "درآمد پلتفرم",
   GATEWAY_CLEARING: "تسویه درگاه",
   CASH_CLEARING: "دریافت حضوری",
   PAYOUT_CLEARING: "پرداخت به آرایشگرها",

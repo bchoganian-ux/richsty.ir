@@ -7,7 +7,7 @@ import { catalogSlugSchema } from "@/lib/catalog/schema";
 import { Prisma } from "@/generated/prisma/client";
 
 export class BlogError extends Error {}
-type Actor = { id: string; role: "SUPER_ADMIN" | "STYLIST" | "CUSTOMER"; ip?: string | null };
+type Actor = { id: string; role: "SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER"; ip?: string | null };
 const adminOnly = (a: Actor) => {
   if (a.role !== "SUPER_ADMIN") throw new BlogError("فقط مدیر.");
 };

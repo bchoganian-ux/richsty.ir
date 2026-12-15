@@ -22,7 +22,7 @@ const FIX_ERRORS = "لطفاً خطاهای فرم را برطرف کنید.";
 const idSchema = z.string().min(1).max(40);
 const isoSchema = z.iso.datetime().transform((v) => new Date(v));
 
-async function who(roles?: readonly ("SUPER_ADMIN" | "STYLIST" | "CUSTOMER")[]) {
+async function who(roles?: readonly ("SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER")[]) {
   const u = roles ? await assertRole(roles) : await assertUser();
   const { ip } = await getRequestMeta();
   return { id: u.id, role: u.role, ip };

@@ -23,7 +23,7 @@ export class ScheduleConflictError extends BookingError {
 
 type Tx = Prisma.TransactionClient;
 type Client = Tx | typeof db;
-export type Viewer = { id: string; role: "SUPER_ADMIN" | "STYLIST" | "CUSTOMER" };
+export type Viewer = { id: string; role: "SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER" };
 type Actor = Viewer & { ip?: string | null };
 // READ COMMITTED: after waiting for a lock, the overlap check must see bookings committed meanwhile
 // (MariaDB's default REPEATABLE READ would keep the snapshot from the first read and miss them).
@@ -78,12 +78,25 @@ export async function resolveItem(ref: ItemRef, client: Client = db): Promise<Bo
   return null;
 }
 
-/** Active stylists who offer every service of the item. */
-export async function stylistsForItem(item: BookableItem, client: Client = db) {
+/** Active stylists who offer every service of the item. Optionally filtered by salonId. */
+export async function stylistsForItem(item: BookableItem, client: Client = db, salonId?: string) {
   return client.user.findMany({
-    where: { role: "STYLIST", status: "ACTIVE", deletedAt: null, AND: item.serviceIds.map((serviceId) => ({ stylistServices: { some: { serviceId } } })) },
+    where: {
+      role: "STYLIST",
+      status: "ACTIVE",
+      deletedAt: null,
+      ...(salonId ? { salonId } : {}),
+      AND: item.serviceIds.map((serviceId) => ({ stylistServices: { some: { serviceId } } })),
+    },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, teamMember: { select: { displayName: true, isPublished: true } } },
+    select: {
+      id: true,
+      name: true,
+      lineTitle: true,
+      salonId: true,
+      salon: { select: { id: true, name: true, slug: true, gender: true, neighborhood: true } },
+      teamMember: { select: { displayName: true, isPublished: true } },
+    },
   });
 }
 
@@ -151,10 +164,12 @@ export async function createBooking(input: CreateBookingInput, customer: Actor, 
     await assertSlotFree(tx, input.stylistId, item, input.startsAt, now);
     const settings = await getBookingSettings(tx);
     const status = initialStatus(settings.stylistApprovalRequired);
+    const stylistRow = await tx.user.findUnique({ where: { id: input.stylistId }, select: { salonId: true } });
     return tx.booking.create({
       data: {
         customerId: customer.id,
         stylistId: input.stylistId,
+        salonId: stylistRow?.salonId ?? null,
         serviceId: item.kind === "service" ? item.id : null,
         packageId: item.kind === "package" ? item.id : null,
         itemName: item.name,

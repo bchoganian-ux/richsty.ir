@@ -23,7 +23,7 @@ const optId = z
   .optional()
   .transform((v) => v || null);
 
-async function me(roles?: readonly ("SUPER_ADMIN" | "STYLIST" | "CUSTOMER")[]) {
+async function me(roles?: readonly ("SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER")[]) {
   const u = roles ? await assertRole(roles) : await assertUser();
   const { ip } = await getRequestMeta();
   return { id: u.id, role: u.role, ip };

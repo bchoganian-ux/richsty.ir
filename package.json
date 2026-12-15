@@ -22,7 +22,8 @@
     "backup:verify": "tsx scripts/backup-verify.ts",
     "package": "node scripts/package-standalone.mjs",
     "catalog:add-services": "tsx scripts/add-owner-services.ts",
-    "team:add-stylists": "tsx --conditions=react-server scripts/add-owner-stylists.ts"
+    "team:add-stylists": "tsx --conditions=react-server scripts/add-owner-stylists.ts",
+    "seed:marketplace": "tsx scripts/seed-mashhad-marketplace.ts"
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.3.0",

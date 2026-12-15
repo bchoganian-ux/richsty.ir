@@ -30,6 +30,9 @@ import {
   ShieldCheck,
   UserRound,
   Users,
+  Building2,
+  CreditCard,
+  Percent,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -37,9 +40,11 @@ import { cn } from "@/lib/cn";
 type Item = { href: string; label: string; icon: LucideIcon; group?: string };
 
 // Icons are components, so the lists live here (client side) and pages pick one by name.
-const NAVS: Record<"admin" | "customer" | "stylist" | "senior", Item[]> = {
+const NAVS: Record<"admin" | "customer" | "stylist" | "senior" | "salon", Item[]> = {
   admin: [
     { href: "/admin", label: "داشبورد", icon: LayoutDashboard },
+    { href: "/admin/salons", label: "سالن‌ها و آرایشگاه‌ها", icon: Building2, group: "پلتفرم مشهد" },
+    { href: "/admin/monetization", label: "پلن‌ها و درآمدزایی", icon: CreditCard },
     { href: "/admin/reports", label: "گزارش‌ها", icon: BarChart3 },
     { href: "/admin/tickets", label: "تیکت‌ها", icon: LifeBuoy, group: "پشتیبانی" },
     { href: "/admin/bookings", label: "رزروها", icon: CalendarCheck, group: "رزرو و فروش" },
@@ -112,6 +117,15 @@ const NAVS: Record<"admin" | "customer" | "stylist" | "senior", Item[]> = {
     { href: "/notifications", label: "اعلان‌ها", icon: Bell },
     { href: "/stylist/profile", label: "پروفایل", icon: UserRound },
     { href: "/stylist/security", label: "امنیت", icon: ShieldCheck },
+  ],
+  salon: [
+    { href: "/salon", label: "داشبورد سالن", icon: LayoutDashboard },
+    { href: "/salon/stylists", label: "آرایشگران و درصدها", icon: Users, group: "مدیریت سالن" },
+    { href: "/salon/services", label: "خدمات سالن", icon: Scissors },
+    { href: "/salon/bookings", label: "نوبت‌های سالن", icon: CalendarCheck },
+    { href: "/salon/subscription", label: "اشتراک و پلن‌ها", icon: CreditCard, group: "مالی و تنظیمات" },
+    { href: "/salon/settings", label: "تنظیمات سالن", icon: Settings },
+    { href: "/notifications", label: "اعلان‌ها", icon: Bell, group: "حساب من" },
   ],
 };
 

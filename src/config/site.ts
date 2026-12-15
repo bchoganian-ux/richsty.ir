@@ -1,5 +1,6 @@
-// Fixed brand identity (logo). Business info, menus and SEO are admin-editable (src/lib/cms).
+// Brand identity (logo). Business info, menus and SEO are admin-editable (src/lib/cms).
 export const site = {
-  name: "Rich Style",
-  nameFa: "ریچ استایل",
+  name: "ریچ استایل مشهد",
+  nameFa: "ریچ استایل مشهد",
+  tagline: "پلتفرم جامع رزرو آنلاین آرایشگاه‌های زنانه و مردانه مشهد",
 };

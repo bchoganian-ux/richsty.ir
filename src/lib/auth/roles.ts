@@ -2,6 +2,7 @@ import type { Role } from "@/generated/prisma/enums";
 
 export const ROLE_LABELS: Record<Role, string> = {
   SUPER_ADMIN: "مدیر کل",
+  SALON_OWNER: "مدیر سالن",
   STYLIST: "آرایشگر",
   CUSTOMER: "مشتری",
 };
@@ -11,6 +12,8 @@ export function dashboardPathFor(role: Role): string {
   switch (role) {
     case "SUPER_ADMIN":
       return "/admin";
+    case "SALON_OWNER":
+      return "/salon";
     case "STYLIST":
       return "/stylist";
     default:

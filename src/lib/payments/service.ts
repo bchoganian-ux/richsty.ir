@@ -9,7 +9,7 @@ import { notify } from "@/lib/notifications/service";
 
 export class PaymentError extends Error {}
 
-type Customer = { id: string; role: "SUPER_ADMIN" | "STYLIST" | "CUSTOMER"; ip?: string | null };
+type Customer = { id: string; role: "SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER"; ip?: string | null };
 export type Target = { purpose: "ORDER"; id: string } | { purpose: "BOOKING"; id: string };
 
 /** Amount due for a payable target owned by the customer, or an error. Amounts always come from the DB. */

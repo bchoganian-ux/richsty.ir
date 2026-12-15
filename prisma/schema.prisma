@@ -10,8 +10,33 @@ datasource db {
 
 enum Role {
   SUPER_ADMIN
+  SALON_OWNER
   STYLIST
   CUSTOMER
+}
+
+enum SalonGender {
+  MEN
+  WOMEN
+}
+
+enum SalonStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum PlanInterval {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  PENDING_PAYMENT
 }
 
 enum UserStatus {
@@ -33,6 +58,10 @@ model User {
   lastLoginAt        DateTime?
   mustChangePassword Boolean   @default(false) // set by admin password reset / admin-created accounts
   isSeniorStylist    Boolean   @default(false) // «آرایشگر ارشد»: a STYLIST with read access to finance, all orders and all stylists' bookings/schedules
+  salonId            String? // salon this sub-stylist/line belongs to
+  salon              Salon?    @relation("SalonMembers", fields: [salonId], references: [id], onDelete: SetNull)
+  lineTitle          String?   @db.VarChar(100) // e.g. «لاین ناخن»، «لاین کوتاهی و فید»
+  ownedSalon         Salon?    @relation("SalonOwner")
   totpSecretEnc      String?   @db.VarChar(255) // AES-256-GCM encrypted TOTP secret (pending until totpEnabledAt is set)
   totpEnabledAt      DateTime?
   totpLastStep       Int? // last accepted TOTP time step (replay protection)
@@ -79,6 +108,7 @@ model User {
   loginChallenges LoginChallenge[]
 
   @@index([role, status])
+  @@index([salonId])
   @@index([lastLoginAt])
   @@index([createdAt])
 }
@@ -253,6 +283,8 @@ model Upload {
   portfolioPubAfter  PortfolioEntry[] @relation("PortfolioPublicAfter")
   blogPosts         BlogPost[]
   applicationPhotos StylistApplicationPhoto[]
+  salonLogos        Salon[]          @relation("SalonLogo")
+  salonCovers       Salon[]          @relation("SalonCover")
 }
 
 model TeamMember {
@@ -265,12 +297,15 @@ model TeamMember {
   photo       Upload?  @relation(fields: [photoId], references: [id], onDelete: SetNull)
   userId      String?  @unique // optional link to a STYLIST account (never exposed publicly)
   user        User?    @relation("TeamMemberUser", fields: [userId], references: [id], onDelete: SetNull)
+  salonId     String?
+  salon       Salon?   @relation(fields: [salonId], references: [id], onDelete: SetNull)
   isPublished Boolean  @default(false)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([isPublished, sortOrder])
+  @@index([salonId])
 }
 
 model TrustBadge {
@@ -351,14 +386,15 @@ model BookingSetting {
 }
 
 model ServiceCategory {
-  id          String    @id @default(cuid())
-  name        String    @db.VarChar(100)
-  description String?   @db.VarChar(500)
-  icon        String    @default("scissors") @db.VarChar(32) // name from the allow-list in src/lib/catalog/icons.tsx
-  sortOrder   Int       @default(0)
-  isActive    Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id          String       @id @default(cuid())
+  name        String       @db.VarChar(100)
+  description String?      @db.VarChar(500)
+  gender      SalonGender? // null = both, MEN = مردانه, WOMEN = زنانه
+  icon        String       @default("scissors") @db.VarChar(32) // name from the allow-list in src/lib/catalog/icons.tsx
+  sortOrder   Int          @default(0)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
   services    Service[]
   portfolio   PortfolioEntry[]
 
@@ -369,6 +405,8 @@ model Service {
   id          String           @id @default(cuid())
   categoryId  String?
   category    ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  salonId     String?
+  salon       Salon?           @relation(fields: [salonId], references: [id], onDelete: SetNull)
   name        String           @db.VarChar(120)
   slug        String           @unique @db.VarChar(80)
   description String?          @db.Text
@@ -388,6 +426,7 @@ model Service {
 
   @@index([isActive, sortOrder])
   @@index([categoryId])
+  @@index([salonId])
 }
 
 model Package {
@@ -584,6 +623,7 @@ model Booking {
   id                 String          @id @default(cuid())
   customerId         String
   stylistId          String
+  salonId            String?
   serviceId          String?
   packageId          String?
   itemName           String          @db.VarChar(120) // snapshot of the service/package name
@@ -602,6 +642,7 @@ model Booking {
   updatedAt          DateTime        @updatedAt
   customer           User            @relation("BookingCustomer", fields: [customerId], references: [id], onDelete: Restrict)
   stylist            User            @relation("BookingStylist", fields: [stylistId], references: [id], onDelete: Restrict)
+  salon              Salon?          @relation(fields: [salonId], references: [id], onDelete: SetNull)
   service            Service?        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   package            Package?        @relation(fields: [packageId], references: [id], onDelete: Restrict)
   history            BookingStatusHistory[]
@@ -614,6 +655,7 @@ model Booking {
   portfolioEntry     PortfolioEntry?
 
   @@index([stylistId, startsAt])
+  @@index([salonId, startsAt])
   @@index([customerId, startsAt])
   @@index([status, startsAt])
   @@index([startsAt]) // reports: bookings by appointment date
@@ -739,7 +781,9 @@ model OrderStatusHistory {
 enum WalletType {
   CUSTOMER
   STYLIST
-  SALON_REVENUE // salon income (bookings + shop)
+  SALON_OWNER // salon owner's share of bookings
+  SALON_REVENUE // salon/platform clearing income (bookings + shop)
+  PLATFORM_REVENUE // platform commission + subscription revenue
   GATEWAY_CLEARING // money received through an online gateway (may go negative)
   CASH_CLEARING // payments recorded manually by an admin (may go negative)
   PAYOUT_CLEARING // paid out to stylists outside the system
@@ -765,7 +809,8 @@ model Wallet {
 enum LedgerTxnType {
   PAYMENT // verified online payment
   MANUAL_PAYMENT // admin-recorded payment (cash/card at the salon), reason required
-  SETTLEMENT // stylist share of a completed booking
+  SETTLEMENT // stylist/salon share of a completed booking
+  SUBSCRIPTION_PAYMENT // salon subscription plan purchase
   PAYOUT // stylist share paid out
   REFUND
   ADJUSTMENT // admin correction, reason required
@@ -855,13 +900,16 @@ model FakeGatewayPayment {
   createdAt   DateTime @default(now())
 }
 
-/// Singleton id finance. Rules the owner has not decided stay null/false (feature off).
+/// Singleton id finance. Admin controls monetization modes (subscriptions + platform commission).
 model FinanceSetting {
-  id                     String   @id @default("finance") @db.VarChar(16)
-  salonCommissionPercent Int? // salon share of a completed booking; null = settlements disabled
-  refundPolicyText       String?  @db.Text
-  allowStylistWithdrawal Boolean  @default(false)
-  updatedAt              DateTime @updatedAt
+  id                         String   @id @default("finance") @db.VarChar(16)
+  salonCommissionPercent     Int? // legacy/default salon share of a completed booking; null = settlements disabled
+  enableSubscriptions        Boolean  @default(true) // toggle weekly/monthly/yearly salon subscription plans
+  enablePlatformCommission   Boolean  @default(true) // toggle platform commission % on salon bookings
+  platformCommissionPercent  Int      @default(10) // default platform % from salon bookings (0-100)
+  refundPolicyText           String?  @db.Text
+  allowStylistWithdrawal     Boolean  @default(false)
+  updatedAt                  DateTime @updatedAt
 }
 
 /// Per-stylist override of the salon commission percent.
@@ -1085,6 +1133,8 @@ model PortfolioEntry {
   serviceName       String           @db.VarChar(120)
   categoryId        String?
   stylistId         String?
+  salonId           String?
+  gender            SalonGender?
   completedAt       DateTime
   description       String?          @db.VarChar(1000)
   status            PortfolioStatus  @default(DRAFT)
@@ -1102,6 +1152,7 @@ model PortfolioEntry {
   consent           PortfolioConsent? @relation(fields: [consentId], references: [id], onDelete: SetNull)
   category          ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   stylist           User?            @relation("PortfolioStylist", fields: [stylistId], references: [id], onDelete: SetNull)
+  salon             Salon?           @relation(fields: [salonId], references: [id], onDelete: SetNull)
   publishedBy       User?            @relation("PortfolioPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
   beforeUpload      Upload           @relation("PortfolioBefore", fields: [beforeUploadId], references: [id], onDelete: Restrict)
   afterUpload       Upload           @relation("PortfolioAfter", fields: [afterUploadId], references: [id], onDelete: Restrict)
@@ -1209,4 +1260,80 @@ model StylistApplicationPhoto {
   upload        Upload             @relation(fields: [uploadId], references: [id], onDelete: Restrict)
 
   @@index([applicationId])
+}
+
+// ---- Multi-Salon Mashhad Marketplace & Monetization ----
+
+model Salon {
+  id                              String              @id @default(cuid())
+  name                            String              @db.VarChar(120)
+  slug                            String              @unique @db.VarChar(80)
+  gender                          SalonGender
+  status                          SalonStatus         @default(ACTIVE)
+  city                            String              @default("مشهد") @db.VarChar(60)
+  neighborhood                    String?             @db.VarChar(100) // محله در مشهد (مثلاً بلوار سجاد، وکیل‌آباد، هاشمیه)
+  address                         String?             @db.VarChar(300)
+  phone                           String?             @db.VarChar(15)
+  description                     String?             @db.Text
+  workingHours                    Json? // 7 x { day: 0..6, closed, open, close }
+  logoUploadId                    String?
+  coverUploadId                   String?
+  ownerId                         String              @unique
+  platformCommissionPercent       Int? // null = use global FinanceSetting.platformCommissionPercent
+  defaultStylistCommissionPercent Int                 @default(30) // سهم پیش‌فرض سالن از آرایشگران زیرمجموعه
+  isFeatured                      Boolean             @default(false)
+  createdAt                       DateTime            @default(now())
+  updatedAt                       DateTime            @updatedAt
+
+  owner         User                @relation("SalonOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  logoUpload    Upload?             @relation("SalonLogo", fields: [logoUploadId], references: [id], onDelete: SetNull)
+  coverUpload   Upload?             @relation("SalonCover", fields: [coverUploadId], references: [id], onDelete: SetNull)
+  members       User[]              @relation("SalonMembers")
+  services      Service[]
+  bookings      Booking[]
+  teamMembers   TeamMember[]
+  portfolio     PortfolioEntry[]
+  subscriptions SalonSubscription[]
+
+  @@index([gender, status])
+  @@index([status, isFeatured])
+  @@index([neighborhood])
+}
+
+model SubscriptionPlan {
+  id            String              @id @default(cuid())
+  name          String              @db.VarChar(100)
+  slug          String              @unique @db.VarChar(80)
+  interval      PlanInterval
+  durationDays  Int // 7, 30, 365
+  priceRials    BigInt
+  maxStylists   Int? // null = unlimited
+  description   String?             @db.Text
+  features      Json // string[]
+  isActive      Boolean             @default(true)
+  isFeatured    Boolean             @default(false)
+  sortOrder     Int                 @default(0)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  subscriptions SalonSubscription[]
+
+  @@index([isActive, sortOrder])
+}
+
+model SalonSubscription {
+  id          String             @id @default(cuid())
+  salonId     String
+  planId      String
+  status      SubscriptionStatus @default(ACTIVE)
+  priceRials  BigInt
+  startsAt    DateTime
+  endsAt      DateTime
+  paymentNote String?            @db.VarChar(300)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  salon       Salon              @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  plan        SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([salonId, status, endsAt])
+  @@index([planId])
 }

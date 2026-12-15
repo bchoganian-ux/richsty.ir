@@ -16,7 +16,7 @@ import * as svc from "./service";
 const FAILED = "انجام نشد. دوباره تلاش کنید.";
 const idSchema = z.string().min(1).max(40);
 
-async function who(roles?: readonly ("SUPER_ADMIN" | "STYLIST" | "CUSTOMER")[]) {
+async function who(roles?: readonly ("SUPER_ADMIN" | "SALON_OWNER" | "STYLIST" | "CUSTOMER")[]) {
   const u = roles ? await assertRole(roles) : await assertUser();
   const { ip } = await getRequestMeta();
   return { id: u.id, role: u.role, ip, phone: u.phone };

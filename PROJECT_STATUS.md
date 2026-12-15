@@ -1,6 +1,13 @@
-# PROJECT_STATUS — Rich Style
+# PROJECT_STATUS — Rich Style Mashhad (Multi-Salon Marketplace)
 
-Last updated: 2026-11-01 · Current phase: **Phase Nine done (NO deploy)**, plus the owner-approved extra feature (stylist unavailable times) done. Phase Five finance decisions are still open (see below).
+Last updated: 2026-12-15 · Current phase: **Multi-Salon Mashhad Marketplace expansion done (NO deploy)**. See [`PROJECT_HANDOFF.md`](./PROJECT_HANDOFF.md) for the complete up-to-date AI handoff guide (architecture, schema, roles, monetization, seed accounts, routes).
+
+## Multi-Salon Marketplace Expansion (2026-12-15)
+- Migration `20261215180601_multi_salon_platform`: `Role.SALON_OWNER`, `Salon` (`MEN` / `WOMEN`, Mashhad neighborhoods, per-salon platform commission override, default stylist commission), `User.salonId` + `User.lineTitle`, `SubscriptionPlan` (`WEEKLY` / `MONTHLY` / `YEARLY`), `SalonSubscription`, and `FinanceSetting` monetization toggles (`enableSubscriptions`, `enablePlatformCommission`, `platformCommissionPercent`).
+- Public pages: `/salons` (Men/Women + Mashhad neighborhood + search), `/salons/[slug]`, `/register-salon`, enhanced `/book?salon=...`, and redesigned Marketplace Homepage (`/`).
+- Salon Owner panel (`/salon/**`): dashboard, sub-stylist/line creation & per-stylist commission editor, salon services, salon bookings, subscription plans, salon settings.
+- Super Admin controls: `/admin/salons` and `/admin/monetization` (toggle subscriptions and platform commission independently, manage weekly/monthly/yearly plans).
+- Seed script: `npm run seed:marketplace` (4 Mashhad salons — 2 Men, 2 Women — 10 sub-stylists, commission splits, schedules, 3 plans, 4 before/after portfolio items, 4 blog posts, 4 shop products).
 
 ## Purpose
 Premium barber/beauty salon platform for Rich Style (richsty.ir): public site + CMS,

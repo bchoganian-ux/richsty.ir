@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const s = await getSiteSettings();
   return {
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-    title: { default: s.seoTitle || `${s.businessName} | Rich Style`, template: `%s | ${s.businessName}` },
+    title: { default: s.seoTitle || `${s.businessName} | پلتفرم جامع آرایشگاه‌های مشهد`, template: `%s | ${s.businessName}` },
     description: s.seoDescription || s.tagline,
   };
 }
